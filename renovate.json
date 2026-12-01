@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>Netcracker/renovate-config:base",
+    "github>Netcracker/renovate-config:github-actions",
+    "github>Netcracker/renovate-config:go",
+    "github>Netcracker/renovate-config:netcracker-dependencies",
+    "github>Netcracker/renovate-config:go-catch-all",
+    "github>Netcracker/renovate-config:apm",
+    "github>Netcracker/renovate-config:automerge"
+  ],
+  "packageRules": [
+    {
+      "description": "Group third-party Docker images; golang images stay with the Go toolchain group",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": [
+        "!ghcr.io/netcracker/**",
+        "!golang",
+        "!docker.io/library/golang",
+        "!index.docker.io/library/golang",
+        "!registry-1.docker.io/library/golang"
+      ],
+      "groupName": "docker-deps"
+    },
+    {
+      "description": "Require manual review when cryptography hooks must be regenerated",
+      "matchPackageNames": [
+        "cryptography",
+        "pyinstaller-hooks-contrib"
+      ],
+      "automerge": false
+    }
+  ]
+}

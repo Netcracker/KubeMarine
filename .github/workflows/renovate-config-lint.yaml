@@ -1,0 +1,103 @@
+name: Validate Renovate Config
+
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+    paths:
+      - renovate.json
+      - .github/workflows/renovate-config-lint.yaml
+  pull_request:
+    paths:
+      - renovate.json
+      - .github/workflows/renovate-config-lint.yaml
+  schedule:
+    # Stable Monday slot in 06:00-10:59 UTC derived from SHA-256(Netcracker/KubeMarine) % 300
+    - cron: "18 7 * * 1"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  validate-renovate-config:
+    name: Validate renovate.json
+    runs-on: ubuntu-latest
+    outputs:
+      reason: ${{ steps.validate.outputs.reason }}
+    container:
+      image: renovate/renovate:44.190.0@sha256:dd348d05edcfba67e30826fb471d5bdee4868c68798abf3719a53915629503f1
+      options: --user 0
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate configuration and resolve shared presets
+        id: validate
+        uses: netcracker/qubership-workflow-hub/actions/renovate-validate@cdfcd0a8abd7ba80d7a04a4e9debfb4e24995f1a # v3.0.1
+        env:
+          GITHUB_COM_TOKEN: ${{ github.token }}
+
+  lookup-renovate-dependencies:
+    # Set the Actions variable RENOVATE_HEALTH_CHECK to false when this
+    # repository intentionally does not run Renovate. Validation remains active
+    # so local and inherited configuration errors are still reported.
+    name: Look up Renovate dependencies
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && vars.RENOVATE_HEALTH_CHECK != 'false'
+    runs-on: ubuntu-latest
+    outputs:
+      reason: ${{ steps.lookup.outputs.reason }}
+    container:
+      image: renovate/renovate:44.190.0@sha256:dd348d05edcfba67e30826fb471d5bdee4868c68798abf3719a53915629503f1
+      options: --user 0
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look up dependencies
+        id: lookup
+        uses: netcracker/qubership-workflow-hub/actions/renovate-lookup@cdfcd0a8abd7ba80d7a04a4e9debfb4e24995f1a # v3.0.1
+        env:
+          GITHUB_COM_TOKEN: ${{ github.token }}
+
+  monitor-renovate:
+    name: Monitor Renovate health
+    if: >-
+      ${{ !cancelled()
+          && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && vars.RENOVATE_HEALTH_CHECK != 'false' }}
+    needs:
+      - validate-renovate-config
+      - lookup-renovate-dependencies
+    runs-on: ubuntu-latest
+    concurrency:
+      group: renovate-health-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Inspect Dependency Dashboard and report health
+        uses: netcracker/qubership-workflow-hub/actions/renovate-monitor@cdfcd0a8abd7ba80d7a04a4e9debfb4e24995f1a # v3.0.1
+        with:
+          validation-result: ${{ needs.validate-renovate-config.result }}
+          lookup-result: ${{ needs.lookup-renovate-dependencies.result }}
+          validation-reason: ${{ needs.validate-renovate-config.outputs.reason }}
+          lookup-reason: ${{ needs.lookup-renovate-dependencies.outputs.reason }}
