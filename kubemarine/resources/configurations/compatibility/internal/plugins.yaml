@@ -17,19 +17,19 @@ calico:
     version: v3.32.2
 nginx-ingress-controller:
   v1.34.1:
-    version: v1.16.0
+    version: v1.16.1
     webhook-version: v1.6.9
   v1.34.2:
-    version: v1.16.0
+    version: v1.16.1
     webhook-version: v1.6.9
   v1.35.0:
-    version: v1.16.0
+    version: v1.16.1
     webhook-version: v1.6.9
   v1.36.0:
-    version: v1.16.0
+    version: v1.16.1
     webhook-version: v1.6.9
   v1.37.0:
-    version: v1.16.0
+    version: v1.16.1
     webhook-version: v1.6.9
 kubernetes-dashboard:
   v1.34.1:
