@@ -13,7 +13,7 @@
 ## 3. Inventory model and resolution helpers
 
 - [ ] 3.1 Add the `definitions/plugins/etcd-defrag.json` schema with the allowed properties from the spec, and reference it from `definitions/plugins.json` and `migrate_kubemarine.json`. Verify with a unit test that an unknown property fails inventory validation.
-- [ ] 3.2 Add the `plugins.etcd-defrag` defaults to `defaults.yaml`: `install: false`, namespace `etcd-defrag`, `installation.registry: ghcr.io`, priority 3, `image: ahrtr/etcd-defrag:{{ version }}`, schedule `*/30 * * * *`, the default rule, `commandTimeout: 60s`, and resources. The installation procedures are the namespace template and the CronJob template, with no `expect` step because no pods exist at install time. Verify with a unit test of the enriched defaults.
+- [ ] 3.2 Add the `plugins.etcd-defrag` defaults to `defaults.yaml`: `install: false`, namespace `etcd-defrag`, `installation.registry: ghcr.io`, priority 3, `image: ahrtr/etcd-defrag:{{ version }}`, schedule `*/30 * * * *`, the default rule, `commandTimeout: 90s`, and resources. The installation procedures are the namespace template and the CronJob template, with no `expect` step because no pods exist at install time. Verify with a unit test of the enriched defaults.
 - [ ] 3.3 Implement `get_image` and `get_storage_quota_bytes` in `kubemarine/plugins/etcd_defrag.py`, and add the module to the `kubemarine.spec` hidden imports. Verify with unit tests: the default image, a `plugin_defaults` registry, an explicit `installation.registry`, a quota from `extraArgs`, an explicit `storageQuotaBytes`, and the 2 GiB fallback.
 
 ## 4. CronJob plugin

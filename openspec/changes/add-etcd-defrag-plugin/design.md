@@ -53,6 +53,7 @@ The flags are those in the spec. Their rationale:
 - `--compaction=false`: kube-apiserver compacts every 5 minutes by default and etcd compacts every 1 hour, so routine runs need no extra compaction. Compacting to the latest revision would also break watchers.
 - `--continue-on-error=false`: a failure on one member is reported, not hidden.
 - `--move-leader` and `--wait-between-defrags=10s`: limit leader churn and give each member time to catch up.
+- `--command-timeout=90s` by default, for both the CronJob and the `etcd_defrag` procedure. 90s is the largest timeout used in existing defragmentation runbooks and automation. One value for both paths avoids having to explain why they differ. Operators can still override it with `commandTimeout` or `command_timeout`.
 - The endpoint is `127.0.0.1:2379` with `--cluster`: etcd-defrag discovers the other members' client URLs, which the pod can reach through `hostNetwork`.
 
 ### Default rule
@@ -90,13 +91,13 @@ There is one task, `defrag`. It picks the first control-plane node that is onlin
 2. Runs `ETCD_DEFRAG_IMAGE=<image> etcdctl etcd-defrag --cluster --etcd-storage-quota-bytes=<q> --compaction=<c> --auto-disalarm=<a> --command-timeout=<t> [--dry-run]` with `sudo`, and logs the output.
 3. If the tool exits 0 and this is not a dry run, runs `etcdctl alarm list`. If it contains `NOSPACE`, the procedure fails when `auto_disalarm` is enabled, and logs a warning with the `etcdctl alarm disarm` hint when it is disabled.
 
-The `procedure.yaml` defaults are `command_timeout: 300s`, `compaction: true`, `auto_disalarm: true`, and `dry_run: false`. They are validated by `schemas/etcd_defrag.json` and loaded with `optional_config=True`. The action uses `recreate_inventory=False`.
+The `procedure.yaml` defaults are `command_timeout: 90s`, `compaction: true`, `auto_disalarm: true`, and `dry_run: false`. They are validated by `schemas/etcd_defrag.json` and loaded with `optional_config=True`. The action uses `recreate_inventory=False`.
 - *Rejected, running KubeMarine health and status checks before and after:* etcd-defrag already does health checks (ignoring NOSPACE), status reporting before and after, ordering, compaction, and disarming. `wait_for_health()` would block recovery under NOSPACE.
 - *Rejected, calling the Kubernetes API (for example, creating the Job from the CronJob):* the API rejects writes under NOSPACE.
 - The alarm check is the procedure's only signal that disarming failed. etcd-defrag runs auto-disalarm after defragmentation and only logs its failures (`Auto-disalarm failed: ...`, or `Failed to get updated members status for auto-disalarm: ...`), and its exit code is not affected. A member that is still above the quota threshold also leaves the alarm active with exit code 0.
 - With `auto_disalarm: false`, an active alarm is the expected outcome, so the procedure only warns. Failing there would make the option unusable under NOSPACE.
 - No `--defrag-rule` is passed, so recovery defragments every member. An operator who runs it has already decided that defrag is needed, and under NOSPACE the CronJob rule could skip a member that still holds the reclaimable space.
-- Defaults: compaction is on in recovery, because reclaiming as much as possible matters more than watch disruption. The 300s timeout is sized for a 2 to 8 GiB database on slow disks. The tool's default of 30s caused `DeadlineExceeded` in practice.
+- Defaults: compaction is on in recovery, because reclaiming as much as possible matters more than watch disruption. The timeout is 90s, the same as the CronJob default (see Tool flags).
 
 ### Migration patch
 `kubemarine/patches/reinstall_etcdctl_thirdparty.py` is a `RegularPatch` that calls `install_thirdparty(cluster.nodes['control-plane'], '/usr/bin/etcdctl')`, following the earlier precedent. It doesn't touch `plugins.etcd-defrag`.

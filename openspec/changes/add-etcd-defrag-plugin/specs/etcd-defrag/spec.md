@@ -96,11 +96,11 @@ The default `defragRule` SHALL be `(dbSizeFree/dbSize*100 >= 45 && dbSize >= 100
 - **THEN** the rule does not match and the member is not defragmented
 
 ### Requirement: Default schedule and timeout
-The default `schedule` SHALL be `*/30 * * * *`, and the default `commandTimeout` SHALL be `60s`.
+The default `schedule` SHALL be `*/30 * * * *`, and the default `commandTimeout` SHALL be `90s`.
 
 #### Scenario: Defaults applied
 - **WHEN** the plugin is enabled with no other settings
-- **THEN** the CronJob schedule is `*/30 * * * *` and the tool runs with `--command-timeout=60s`
+- **THEN** the CronJob schedule is `*/30 * * * *` and the tool runs with `--command-timeout=90s`
 
 ### Requirement: Storage quota resolution
 When `storageQuotaBytes` is not set, the system SHALL use the value of `quota-backend-bytes` from `services.kubeadm.etcd.local.extraArgs`. If that is not set either, it SHALL use 2147483648 (2 GiB). The plugin and the `etcd_defrag` procedure SHALL resolve the quota in the same way.
@@ -174,11 +174,11 @@ The procedure SHALL have a single task `defrag`. It SHALL run `etcdctl etcd-defr
 - **THEN** `cluster.yaml` is not changed
 
 ### Requirement: Recovery procedure parameters
-`procedure.yaml` SHALL be optional. It SHALL accept only `command_timeout` (default `300s`), `compaction` (default `true`), `auto_disalarm` (default `true`), and `dry_run` (default `false`). Unknown keys SHALL fail validation.
+`procedure.yaml` SHALL be optional. It SHALL accept only `command_timeout` (default `90s`), `compaction` (default `true`), `auto_disalarm` (default `true`), and `dry_run` (default `false`). Unknown keys SHALL fail validation.
 
 #### Scenario: No procedure.yaml
 - **WHEN** the procedure runs without `procedure.yaml`
-- **THEN** the tool runs with `--compaction=true --auto-disalarm=true --command-timeout=300s` and without `--dry-run`
+- **THEN** the tool runs with `--compaction=true --auto-disalarm=true --command-timeout=90s` and without `--dry-run`
 
 #### Scenario: Dry run
 - **WHEN** `procedure.yaml` sets `dry_run: true`
