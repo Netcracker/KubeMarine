@@ -439,3 +439,21 @@ plugins:
     debugImage: library/alpine:3.24.2
     values:
       replicaCount: 1
+
+  etcd-defrag:
+    install: true
+    installation:
+      registry: ghcr.io
+    namespace: "etcd-defrag"
+    image: ahrtr/etcd-defrag:v0.49.0
+    schedule: "*/30 * * * *"
+    defragRule: "(dbSizeFree/dbSize*100 >= 45 && dbSize >= 100*1024*1024) || (dbQuotaUsage >= 0.7 && dbSizeFree/dbQuota*100 >= 10) || (dbQuotaUsage >= 0.9 && dbSizeFree/dbQuota*100 >= 5)"
+    commandTimeout: "90s"
+    storageQuotaBytes: 8589934592
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi

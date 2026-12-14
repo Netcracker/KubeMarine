@@ -49,6 +49,8 @@ def _import_tasks_procedure(name: str) -> TasksProcedure:
         from kubemarine.procedures import check_iaas as procedure
     elif name == "check_paas":
         from kubemarine.procedures import check_paas as procedure
+    elif name == "etcd_defrag":
+        from kubemarine.procedures import etcd_defrag as procedure
     elif name == "install":
         from kubemarine.procedures import install as procedure
     elif name == "manage_pss":

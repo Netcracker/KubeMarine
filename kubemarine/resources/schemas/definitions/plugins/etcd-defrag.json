@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "description": "Enable and/or change default settings for 'etcd-defrag' plugin",
+  "allOf": [{"$ref": "generic_plugin.json#/definitions/Properties"}],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Version of etcd-defrag image"
+    },
+    "namespace": {
+      "type": "string",
+      "description": "Namespace where the etcd-defrag CronJob should be installed",
+      "default": "etcd-defrag"
+    },
+    "image": {
+      "type": "string",
+      "description": "etcd-defrag image without registry. The registry is taken from 'installation.registry'."
+    },
+    "schedule": {
+      "type": "string",
+      "description": "Cron schedule of the etcd-defrag CronJob",
+      "default": "*/30 * * * *"
+    },
+    "defragRule": {
+      "type": "string",
+      "description": "Rule that decides whether an etcd member should be defragmented. It is passed to etcd-defrag as '--defrag-rule'."
+    },
+    "commandTimeout": {
+      "type": "string",
+      "description": "Timeout of each etcd-defrag command, such as defragmentation of one member. It is passed to etcd-defrag as '--command-timeout'.",
+      "default": "90s"
+    },
+    "storageQuotaBytes": {
+      "type": ["integer", "string"],
+      "description": "etcd storage quota in bytes. If not set, 'quota-backend-bytes' from 'services.kubeadm.etcd.local.extraArgs' is used, or 2147483648 if it is not set either."
+    },
+    "resources": {
+      "$ref": "generic_plugin.json#/definitions/RequestsLimitsForContainer"
+    }
+  },
+  "propertyNames": {
+    "anyOf": [
+      {"$ref": "generic_plugin.json#/definitions/PropertyNames"},
+      {"enum": ["version", "namespace", "image", "schedule", "defragRule", "commandTimeout", "storageQuotaBytes", "resources"]}
+    ]
+  }
+}

@@ -5,6 +5,17 @@ if [[ $EUID -ne 0 ]]; then
    exit 1
 fi
 
+# "etcdctl etcd-defrag ..." runs etcd-defrag tool from ETCD_DEFRAG_IMAGE instead of etcdctl
+ETCD_DEFRAG=""
+if [ "$1" == "etcd-defrag" ]; then
+  shift
+  if [ -z "${ETCD_DEFRAG_IMAGE}" ]; then
+    echo "ETCD_DEFRAG_IMAGE is not set. Run the command as: ETCD_DEFRAG_IMAGE=<registry>/ahrtr/etcd-defrag:<version> etcdctl etcd-defrag ..."
+    exit 1
+  fi
+  ETCD_DEFRAG="true"
+fi
+
 if ! ctr --version &> /dev/null; then
   echo "ctr is not available to run container, exiting with error..."
   exit 1
@@ -93,12 +104,25 @@ if [ -n "${ETCD_POD_CONFIG}" ]; then
     USER_ARGS+=("--endpoints=$ETCD_ENDPOINTS")
   fi
 
-  ETCD_REGISTRY=$(echo ${ETCD_IMAGE} | cut -d "/" -f1)
+  RUN_IMAGE="${ETCD_IMAGE}"
+  if [ -n "${ETCD_DEFRAG}" ]; then
+    RUN_IMAGE="${ETCD_DEFRAG_IMAGE}"
+  fi
+
+  ETCD_REGISTRY=$(echo ${RUN_IMAGE} | cut -d "/" -f1)
   ctr_default_pull_opts=$(cat /etc/ctr/kubemarine_ctr_flags.conf |  grep "^*=" | sed "s/^*=//;")
   ctr_pull_opts=$(cat /etc/ctr/kubemarine_ctr_flags.conf |  grep "^${ETCD_REGISTRY}=" | sed "s/^${ETCD_REGISTRY}=//;")
-  container_name="etcdctl-$(cat /proc/sys/kernel/random/uuid | sed 's/[-]//g' | head -c 20; echo;)"
-  ctr image pull ${ctr_default_pull_opts} ${ctr_pull_opts} ${ETCD_IMAGE} > /dev/null 2>&1
-  ctr run --net-host --rm ${ETCD_MOUNTS} --env ETCDCTL_API=3 ${ETCD_IMAGE} $container_name \
+  container_id="$(cat /proc/sys/kernel/random/uuid | sed 's/[-]//g' | head -c 20; echo;)"
+  ctr image pull ${ctr_default_pull_opts} ${ctr_pull_opts} ${RUN_IMAGE} > /dev/null 2>&1
+
+  if [ -n "${ETCD_DEFRAG}" ]; then
+    # ctr run replaces the whole process args, so the binary must be passed explicitly
+    ctr run --net-host --rm --user 0 ${ETCD_MOUNTS} ${RUN_IMAGE} "etcd-defrag-${container_id}" \
+      etcd-defrag "${USER_ARGS[@]}"
+    exit $?
+  fi
+
+  ctr run --net-host --rm ${ETCD_MOUNTS} --env ETCDCTL_API=3 ${ETCD_IMAGE} "etcdctl-${container_id}" \
 	  etcdctl "${USER_ARGS[@]}"
   exit $?
 fi

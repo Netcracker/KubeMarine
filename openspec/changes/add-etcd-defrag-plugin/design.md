@@ -47,6 +47,16 @@ The plugin is opt-in so it can prove itself on SaaS first. In `globals.yaml` it 
 - **Job:** `concurrencyPolicy: Forbid`, `restartPolicy: Never`, `backoffLimit: 0`, `ttlSecondsAfterFinished: 86400`, and `successfulJobsHistoryLimit` and `failedJobsHistoryLimit` both 48. That is one day of history at the default schedule. One run at a time, and no automatic retries: a failed defrag is not retried until the next schedule.
 - **Resources:** requests of 50m CPU and 128Mi memory, limits of 200m CPU and 128Mi memory. These can be overridden with `resources`. The tool is a small Go client, and the heavy work happens inside etcd.
 - **Namespace:** `etcd-defrag`, so short-lived privileged pods are kept out of `kube-system`.
+- **Container args:** the container sets only `args`, and its first item is the `etcd-defrag` binary, followed by the tool flags (see Image invocation).
+
+### Image invocation
+The upstream image (`ahrtr/etcd-defrag`, checked at v0.49.0) is distroless, with the binary at `/usr/local/bin/etcd-defrag`. It defines only `CMD ["/usr/local/bin/etcd-defrag"]` and no `ENTRYPOINT`. Any args given to the container therefore replace the binary, and the first flag (`--cluster`) gets executed, which fails with `exec: "--cluster": executable file not found in $PATH`. Both run paths pass the binary as the first argument:
+- **CronJob:** `args: [etcd-defrag, --cluster, ...]`. Kubernetes `args` replaces `CMD`, and with no `ENTRYPOINT` the first item becomes the executable.
+- **Wrapper:** `ctr run ... <image> <name> etcd-defrag <flags>`. `ctr run` replaces the whole process args regardless of `ENTRYPOINT`.
+
+The binary is found through the image's `PATH`, which distroless sets to include `/usr/local/bin`.
+- *Rejected, relying on the image entrypoint:* the image has none, and `ctr run` would not keep one anyway.
+- *Rejected, a separate `command:` in the CronJob:* that would put the binary in a different place in each path. One list that starts with the binary works the same way for `ctr run` and for the pod.
 
 ### Tool flags
 The flags are those in the spec. Their rationale:
@@ -81,7 +91,7 @@ In `etcdctl.sh`, the first argument is checked before the existing flow continue
 1. Shifts the argument and requires `ETCD_DEFRAG_IMAGE`, exiting with code 1 and a hint if it is empty.
 2. Runs the existing detection for the pod config, certificates, endpoints, and mounts, and the existing default-flag injection.
 3. Takes the registry for the pull options from `ETCD_DEFRAG_IMAGE` instead of `ETCD_IMAGE`.
-4. Runs `ctr run --net-host --rm --user 0 ${ETCD_MOUNTS} <image> <name> "${USER_ARGS[@]}"`, with no explicit command. With `ctr run`, arguments after the container ID replace the image's process args and keep the entrypoint, but this has to be confirmed on the target containerd.
+4. Runs `ctr run --net-host --rm --user 0 ${ETCD_MOUNTS} <image> <name> etcd-defrag "${USER_ARGS[@]}"`, passing the binary as the first argument, as the etcdctl branch already does with `etcdctl`. `ctr run` replaces the whole process args (entrypoint and `CMD`) with the arguments after the container ID. The image also has no `ENTRYPOINT`, only `CMD ["/usr/local/bin/etcd-defrag"]` (see Image invocation).
 
 etcd-defrag accepts the same `--endpoints`, `--cacert`, `--cert`, and `--key` flags, so the injection code is reused unchanged. Other commands, including `etcdctl defrag`, follow the old path byte for byte. The keyword is a word, not a flag, so it doesn't clash with etcdctl's own subcommands.
 
@@ -117,7 +127,8 @@ Public docs use generic wording, such as "custom or legacy defragmentation autom
 - [`quota-backend-bytes` set through `kubeadm_patches` isn't detected] → The documented limitation, with an explicit `storageQuotaBytes` override.
 - [The exit code of etcd-defrag with `--continue-on-error=false` when one member fails isn't verified yet] → Verify during implementation (task 1.1).
 - [etcd-defrag exits 0 when auto-disalarm fails, so the raw wrapper fallback can look successful with the alarm still active] → The procedure checks `etcdctl alarm list` itself, and the docs tell operators to do the same after the raw wrapper.
-- [`ctr run --user 0` and entrypoint behavior may differ across containerd versions] → Verify on supported OS images (task 1.1) before finishing the wrapper.
+- [`ctr run --user 0` may not be accepted by the containerd on every supported OS image] → Verify on supported OS images (task 1.1) before finishing the wrapper.
+- [A future image could add an `ENTRYPOINT` or move the binary, and the explicit `etcd-defrag` first argument would then break] → Image bumps go through `software_upgrade.yaml`. The bump must check the image's Dockerfile and run the wrapper and the CronJob once.
 - [CronJob pods can't start under NOSPACE] → By design, the procedure is the recovery path.
 - [Legacy custom automation and the plugin both defragmenting] → The docs require disabling legacy automation before enabling the plugin.
 

@@ -16,6 +16,7 @@ This section describes the features and steps for performing maintenance procedu
     - [Reboot Procedure](#reboot-procedure)
     - [Certificate Renew Procedure](#certificate-renew-procedure)
     - [Etcd Member Reunion](#etcd-member-reunion)
+    - [Etcd Defrag Procedure](#etcd-defrag-procedure)
 - [Procedure Execution](#procedure-execution)
     - [Procedure Execution From CLI](#procedure-execution-from-cli)
     - [Logging](#logging)
@@ -25,6 +26,7 @@ This section describes the features and steps for performing maintenance procedu
       - [Images Prepull](#images-prepull)
 - [Additional Procedures](#additional-procedures)
     - [Changing Calico Settings](#changing-calico-settings)
+    - [Etcd Defragmentation](#etcd-defragmentation)
     - [Data Encryption in Kubernetes](/docs/internal/Hardening.md#data-encryption-in-kubernetes)
     - [Changing Cluster CIDR](#changing-cluster-cidr)
     - [Kubelet Server Certificate Approval](#kubelet-server-certificate-approval)
@@ -1519,6 +1521,55 @@ The `reunion` procedure executes only one task:
 
 1. reunion_member
 
+## Etcd Defrag Procedure
+
+The `etcd_defrag` procedure defragments all etcd members, one at a time, regardless of their fragmentation.
+It is intended for recovery, in particular when etcd has exceeded its storage quota and raised the `NOSPACE` alarm.
+For the decision criteria, the automatic defragmentation, and the limitations, see the [Etcd Defragmentation](#etcd-defragmentation) section.
+
+The procedure works over SSH only and does not use the Kubernetes API, so it works even if the cluster does not accept writes.
+It runs the [etcd-defrag](https://github.com/ahrtr/etcd-defrag) tool once on the first online control-plane node using the `etcdctl etcd-defrag` command.
+The tool checks the members health, compacts the etcd history, defragments the members one after another with the leader moved before it is defragmented,
+and disarms the `NOSPACE` alarm if the database fits the quota.
+
+The etcd-defrag image and the etcd storage quota are taken from the [etcd-defrag](Installation.md#etcd-defrag) plugin settings,
+whether or not the plugin is installed. The `cluster.yaml` is not changed.
+
+After the tool finishes successfully, the procedure checks `etcdctl alarm list`. The tool exits with zero code even if it fails to disarm the alarm,
+so if the `NOSPACE` alarm is still active, the procedure fails with the recommendation to clean up the data or to increase the quota.
+If `auto_disalarm` is disabled, the procedure only warns about the active alarm.
+
+### Etcd Defrag Procedure Parameters
+
+The procedure accepts optional positional argument with the path to the procedure inventory file.
+
+The JSON schema for procedure inventory is available by [URL](/kubemarine/resources/schemas/etcd_defrag.json?raw=1).
+For more information, see [Validation by JSON Schemas](Installation.md#inventory-validation).
+
+The following parameters are supported:
+
+|Parameter|Default|Description|
+|---|---|---|
+|`command_timeout`|`90s`|Timeout of each etcd-defrag command, such as defragmentation of one member. Increase it if defragmentation fails with `context deadline exceeded`.|
+|`compaction`|`true`|Compact the etcd history to the latest revision before defragmentation. This reclaims more space, but the clients watching old revisions have to restart their watches.|
+|`auto_disalarm`|`true`|Disarm the `NOSPACE` alarm after defragmentation if the database fits the quota.|
+|`dry_run`|`false`|Only report the status of the members, without changing anything.|
+
+Example:
+
+```yaml
+command_timeout: 3m
+compaction: true
+auto_disalarm: true
+dry_run: false
+```
+
+### Etcd Defrag Procedure Tasks Tree
+
+The `etcd_defrag` procedure executes only one task:
+
+1. defrag
+
 # Procedure Execution
 
 The following sections describe the execution of procedures using CLI. 
@@ -1641,6 +1692,134 @@ plugins:
     version: v3.10.1
 	
 ```
+
+## Etcd Defragmentation
+
+etcd does not return the space of deleted and compacted data to the file system. The free pages stay inside the database file,
+so the database size (`dbSize`) only grows, while the space in use (`dbSizeInUse`) may be much smaller.
+The difference is the free space (`dbSizeFree`), which can be reclaimed only by defragmentation.
+
+If the database size reaches the etcd storage quota (`quota-backend-bytes`, 2 GiB by default), etcd raises the `NOSPACE` alarm
+and rejects all writes with the `mvcc: database space exceeded` error. Kubernetes then cannot create or update any resource.
+
+KubeMarine provides two ways to defragment etcd:
+
+* The [etcd-defrag](Installation.md#etcd-defrag) plugin prevents the problem. It runs a CronJob that defragments members only when the rule below matches.
+* The [Etcd Defrag Procedure](#etcd-defrag-procedure) recovers etcd that has already exceeded the quota. It defragments all members over SSH.
+
+Both use the [etcd-defrag](https://github.com/ahrtr/etcd-defrag) tool.
+
+**Warning**: Defragmentation of a member blocks reads and writes on it until it finishes. The members are defragmented one at a time,
+and the leader is moved to another member before it is defragmented. With a single control-plane node, the Kubernetes API server pauses
+for the duration of defragmentation, and the cluster is effectively read-only.
+
+**Warning**: Defragmentation writes a full copy of the database. The disk with the etcd data should have free space of at least twice the quota plus a margin.
+
+### Decision Criteria
+
+The plugin defragments a member if any of the following clauses of the default `defragRule` matches:
+
+1. `dbSizeFree/dbSize*100 >= 45 && dbSize >= 100*1024*1024`: at least 45% of the database is free, and the database is at least 100 MiB.
+   This is routine reclaim of fragmented space. Small databases are skipped, because defragmenting them gains little.
+2. `dbQuotaUsage >= 0.7 && dbSizeFree/dbQuota*100 >= 10`: the database uses at least 70% of the quota, and at least 10% of the quota can be reclaimed.
+   This keeps the database below 70% of the quota.
+3. `dbQuotaUsage >= 0.9 && dbSizeFree/dbQuota*100 >= 5`: the database uses at least 90% of the quota, and at least 5% of the quota can be reclaimed.
+   This is the last chance before the `NOSPACE` alarm.
+
+Here `dbQuotaUsage` is `dbSize/dbQuota`. The thresholds are fractions of the database size or of the quota, so the rule behaves the same way for larger quotas.
+
+The following examples are for the default 2 GiB quota:
+
+|dbSize|dbSizeFree|Quota usage|Result|
+|---|---|---|---|
+|50 MiB|30 MiB (60%)|2.4%|Not defragmented: the database is smaller than 100 MiB.|
+|400 MiB|200 MiB (50%)|19.5%|Defragmented by clause 1.|
+|1.5 GiB|250 MiB|75%|Defragmented by clause 2: 12.2% of the quota can be reclaimed.|
+|1.9 GiB|120 MiB|95%|Defragmented by clause 3: 5.9% of the quota can be reclaimed.|
+|1.9 GiB|50 MiB|95%|Not defragmented: the space is in use by real data, and defragmentation does not help.|
+
+To see the current values for the members, run the following command on a control-plane node:
+
+```bash
+sudo etcdctl endpoint status --cluster -w table
+```
+
+### Prevention
+
+To enable the automatic defragmentation, set `plugins.etcd-defrag.install: true` in the `cluster.yaml`, and run the `install` procedure with the `deploy.plugins` task.
+For the plugin parameters, see the [etcd-defrag](Installation.md#etcd-defrag) plugin.
+
+Before enabling the plugin, it is recommended to check which members would be defragmented using the [Etcd Defrag Procedure](#etcd-defrag-procedure) with `dry_run: true`.
+
+### Custom Defragmentation Automation
+
+If the cluster has custom or legacy defragmentation automation, for example, scheduled scripts that call `etcdctl defrag`, disable it before enabling the plugin.
+Otherwise, both may defragment the members at the same time.
+For recovery, use the [Etcd Defrag Procedure](#etcd-defrag-procedure) instead of custom scripts.
+
+### Recovery
+
+If etcd has raised the `NOSPACE` alarm, run the [Etcd Defrag Procedure](#etcd-defrag-procedure).
+The CronJob of the plugin cannot help at this point, because Kubernetes cannot create its Jobs and pods.
+By default, the procedure compacts the history, defragments all members, and disarms the alarm.
+
+If the procedure cannot be used, run the same tool manually as root on any control-plane node:
+
+```bash
+ETCD_DEFRAG_IMAGE=ghcr.io/ahrtr/etcd-defrag:<version> etcdctl etcd-defrag --cluster \
+  --etcd-storage-quota-bytes=<quota> --compaction=true --auto-disalarm=true --command-timeout=90s
+```
+
+Where:
+* `<version>` is the etcd-defrag version from the [Supported Versions](Installation.md#supported-versions) table for the cluster Kubernetes version.
+  In air-gapped environments, use the image from the private registry.
+* `<quota>` is the etcd storage quota in bytes, that is, `quota-backend-bytes` of etcd, or `2147483648` if it is not set.
+
+**Note**: The tool exits with zero code even if it fails to disarm the alarm. After the manual run, check the alarms, and disarm them if necessary:
+
+```bash
+sudo etcdctl alarm list
+sudo etcdctl alarm disarm
+```
+
+### Verification and Failures
+
+To check the automatic defragmentation runs, use the following commands:
+
+```bash
+kubectl -n etcd-defrag get cronjob,jobs
+kubectl -n etcd-defrag logs job/<job-name>
+```
+
+The logs contain the status of every member before and after the run, and the members that were defragmented.
+To start a run immediately, create a Job from the CronJob:
+
+```bash
+kubectl -n etcd-defrag create job --from=cronjob/etcd-defrag etcd-defrag-manual
+```
+
+A failed Job is not retried until the next schedule. If defragmentation of a member fails, the remaining members are not defragmented in this run.
+
+If defragmentation fails with `context deadline exceeded` (`DeadlineExceeded`), the member did not finish defragmentation within the command timeout.
+The defragmentation time grows with the database size and depends on the disk performance.
+Increase `plugins.etcd-defrag.commandTimeout` for the plugin, or `command_timeout` for the procedure, for example, to `3m` for large databases or slow disks.
+
+### Known Limitations
+
+* The plugin cannot help after the `NOSPACE` alarm is raised, because Kubernetes cannot create pods. Use the [Recovery](#recovery) steps.
+* Defragmentation reclaims only free space. If the space is used by real data, the rule does not match, and the procedure cannot reclaim enough space.
+  In this case, clean up unnecessary data, for example, a large number of Events or Secrets, or increase the quota.
+* The quota is detected from `quota-backend-bytes` in `services.kubeadm.etcd.local.extraArgs`.
+  If the quota is changed in another way, for example, with `kubeadm_patches`, specify `plugins.etcd-defrag.storageQuotaBytes` explicitly.
+* The schedule is not aligned with the etcd and API server compaction. Any run reclaims the space that was compacted before it,
+  that is, the space compacted since the previous run is reclaimed at most one compaction interval later.
+  The 70% threshold leaves enough headroom for normal growth. Abnormal growth, such as an event storm, can fill the quota faster than the schedule, and should be covered by alerting.
+
+### Air-gapped Environments
+
+Mirror the `ahrtr/etcd-defrag` image of the version from the [Supported Versions](Installation.md#supported-versions) table to the private registry,
+even if the plugin is not installed, because the image is also used by the [Etcd Defrag Procedure](#etcd-defrag-procedure).
+The image is pulled from `plugin_defaults.installation.registry` or `plugins.etcd-defrag.installation.registry`.
 
 ## Changing Cluster CIDR
 

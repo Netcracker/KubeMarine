@@ -62,7 +62,11 @@ The CronJob SHALL use `concurrencyPolicy: Forbid`. Its pods SHALL use `restartPo
 - **THEN** the Job is marked failed, without restarting the pod or retrying, and the failed Job stays visible
 
 ### Requirement: Defragmentation tool flags
-The CronJob SHALL run etcd-defrag with `--cluster`, `--endpoints=https://127.0.0.1:2379`, `--defrag-rule=<rule>`, `--compaction=false`, `--continue-on-error=false`, `--move-leader`, `--wait-between-defrags=10s`, `--etcd-storage-quota-bytes=<quota>`, and `--command-timeout=<timeout>`. It SHALL also pass the etcd CA, client certificate, and key from the mounted directory.
+The CronJob SHALL run etcd-defrag with `--cluster`, `--endpoints=https://127.0.0.1:2379`, `--defrag-rule=<rule>`, `--compaction=false`, `--continue-on-error=false`, `--move-leader`, `--wait-between-defrags=10s`, `--etcd-storage-quota-bytes=<quota>`, and `--command-timeout=<timeout>`. It SHALL also pass the etcd CA, client certificate, and key from the mounted directory. The container `args` SHALL start with the `etcd-defrag` binary, followed by these flags.
+
+#### Scenario: Pod starts the tool
+- **WHEN** a Job created by the CronJob starts its pod
+- **THEN** the container runs the `etcd-defrag` binary with the flags, and does not try to execute the first flag as a command
 
 #### Scenario: One member fails
 - **WHEN** defragmentation of any member fails during a run
@@ -133,7 +137,7 @@ The default image SHALL be `ahrtr/etcd-defrag:<version>`, where `<version>` come
 - **THEN** the CronJob is redeployed with the new image version, and a user-redefined `image` requires an explicit redefinition for the upgrade
 
 ### Requirement: etcdctl wrapper etcd-defrag keyword
-When `/usr/bin/etcdctl` is called with `etcd-defrag` as the first argument, it SHALL run the image from the `ETCD_DEFRAG_IMAGE` variable with the image entrypoint, as user 0, and pass the remaining arguments. It SHALL use the same certificate, endpoint, mount, and registry pull detection as for etcdctl commands.
+When `/usr/bin/etcdctl` is called with `etcd-defrag` as the first argument, it SHALL run the image from the `ETCD_DEFRAG_IMAGE` variable as user 0, passing the `etcd-defrag` binary as the first argument followed by the remaining arguments. It SHALL use the same certificate, endpoint, mount, and registry pull detection as for etcdctl commands.
 
 #### Scenario: Keyword with image set
 - **WHEN** `ETCD_DEFRAG_IMAGE=<image> etcdctl etcd-defrag --cluster --dry-run` is run as root on a control-plane node
