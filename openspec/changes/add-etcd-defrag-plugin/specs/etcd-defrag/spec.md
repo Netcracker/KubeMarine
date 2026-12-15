@@ -18,14 +18,14 @@ The system SHALL provide an `etcd-defrag` plugin under `plugins.etcd-defrag` wit
 - **THEN** the namespace and the etcd-defrag CronJob exist in the cluster
 
 ### Requirement: Plugin inventory schema
-The system SHALL accept only these plugin-specific properties, in addition to the generic plugin properties: `version`, `namespace`, `image`, `schedule`, `defragRule`, `commandTimeout`, `storageQuotaBytes`, `resources`. Unknown properties SHALL fail inventory validation.
+The system SHALL accept only these plugin-specific properties, in addition to the generic plugin properties: `version`, `namespace`, `image`, `schedule`, `timeZone`, `defragRule`, `commandTimeout`, `storageQuotaBytes`, `jobsHistoryLimit`, `ttlSecondsAfterFinished`, `resources`. Unknown properties SHALL fail inventory validation.
 
 #### Scenario: Unknown property
 - **WHEN** `plugins.etcd-defrag` contains a property not in the allowed set
 - **THEN** inventory validation fails
 
 #### Scenario: Overrides applied
-- **WHEN** `schedule`, `defragRule`, `commandTimeout`, `storageQuotaBytes`, `resources`, or `image` is set
+- **WHEN** `schedule`, `timeZone`, `defragRule`, `commandTimeout`, `storageQuotaBytes`, `jobsHistoryLimit`, `ttlSecondsAfterFinished`, `resources`, or `image` is set
 - **THEN** the deployed CronJob uses the given values instead of the defaults
 
 ### Requirement: Privileged dedicated namespace
@@ -51,7 +51,15 @@ The etcd-defrag pod SHALL run on a control-plane node with `hostNetwork`, as use
 - **THEN** the next CronJob run authenticates with the renewed certificates without the plugin being redeployed
 
 ### Requirement: Job execution policy
-The CronJob SHALL use `concurrencyPolicy: Forbid`. Its pods SHALL use `restartPolicy: Never`, and its Jobs SHALL use `backoffLimit: 0` and `ttlSecondsAfterFinished: 86400`. The successful and failed job history limits SHALL both be 48, which keeps about one day of history at the default schedule.
+The CronJob SHALL use `concurrencyPolicy: Forbid`. Its pods SHALL use `restartPolicy: Never`, and its Jobs SHALL use `backoffLimit: 0`. The successful and failed job history limits SHALL both be `jobsHistoryLimit` (default `7`), and the Jobs SHALL use `ttlSecondsAfterFinished` from the inventory (default `604800`). The defaults keep about 7 days of history at the default schedule.
+
+#### Scenario: History defaults
+- **WHEN** the plugin is enabled without `jobsHistoryLimit` or `ttlSecondsAfterFinished`
+- **THEN** the CronJob has `successfulJobsHistoryLimit: 7` and `failedJobsHistoryLimit: 7`, and its Jobs have `ttlSecondsAfterFinished: 604800`
+
+#### Scenario: History overridden
+- **WHEN** `jobsHistoryLimit` is set to `24` and `ttlSecondsAfterFinished` to `86400`
+- **THEN** both history limits are `24` and the Jobs have `ttlSecondsAfterFinished: 86400`
 
 #### Scenario: Previous run still active
 - **WHEN** a scheduled time arrives while a previous etcd-defrag Job is still running
@@ -62,7 +70,7 @@ The CronJob SHALL use `concurrencyPolicy: Forbid`. Its pods SHALL use `restartPo
 - **THEN** the Job is marked failed, without restarting the pod or retrying, and the failed Job stays visible
 
 ### Requirement: Defragmentation tool flags
-The CronJob SHALL run etcd-defrag with `--cluster`, `--endpoints=https://127.0.0.1:2379`, `--defrag-rule=<rule>`, `--compaction=false`, `--continue-on-error=false`, `--move-leader`, `--wait-between-defrags=10s`, `--etcd-storage-quota-bytes=<quota>`, and `--command-timeout=<timeout>`. It SHALL also pass the etcd CA, client certificate, and key from the mounted directory. The container `args` SHALL start with the `etcd-defrag` binary, followed by these flags.
+The CronJob SHALL run etcd-defrag with `--cluster`, `--endpoints=https://127.0.0.1:2379`, `--compaction=false`, `--continue-on-error=false`, `--move-leader`, `--wait-between-defrags=10s`, `--etcd-storage-quota-bytes=<quota>`, and `--command-timeout=<timeout>`, plus `--defrag-rule=<rule>` only when `defragRule` is set. It SHALL also pass the etcd CA, client certificate, and key from the mounted directory. The container `args` SHALL start with the `etcd-defrag` binary, followed by these flags.
 
 #### Scenario: Pod starts the tool
 - **WHEN** a Job created by the CronJob starts its pod
@@ -73,38 +81,41 @@ The CronJob SHALL run etcd-defrag with `--cluster`, `--endpoints=https://127.0.0
 - **THEN** the run stops without defragmenting the remaining members, and the Job fails
 
 #### Scenario: Members are processed one at a time
-- **WHEN** the rule matches on several members
+- **WHEN** a run defragments several members
 - **THEN** the members are defragmented one after another, with the leader moved away before it is defragmented, and with a 10-second wait between members
 
-### Requirement: Default defragmentation rule
-The default `defragRule` SHALL be `(dbSizeFree/dbSize*100 >= 45 && dbSize >= 100*1024*1024) || (dbQuotaUsage >= 0.7 && dbSizeFree/dbQuota*100 >= 10) || (dbQuotaUsage >= 0.9 && dbSizeFree/dbQuota*100 >= 5)`.
+### Requirement: Optional defragmentation rule
+`defragRule` SHALL have no default. When it is not set, the CronJob SHALL NOT pass `--defrag-rule`, so every member is defragmented on every run. When it is set, the CronJob SHALL pass it as `--defrag-rule`, and members that do not match SHALL be skipped.
 
-#### Scenario: Small database with high fragmentation
-- **WHEN** a member has `dbSize` of 50 MiB with 60% free space and 2.5% quota usage under a 2 GiB quota
-- **THEN** the rule does not match and the member is not defragmented
+#### Scenario: Unconditional by default
+- **WHEN** the plugin is enabled without `defragRule` and the CronJob runs
+- **THEN** every etcd member is defragmented, whatever its fragmentation
 
-#### Scenario: Routine reclaim
-- **WHEN** a member has `dbSize` of 400 MiB with 200 MiB free under a 2 GiB quota
-- **THEN** the first clause matches and the member is defragmented
-
-#### Scenario: Near quota with enough reclaimable space
-- **WHEN** a member has `dbSize` of 1.5 GiB (73% usage) with 250 MiB free under a 2 GiB quota
-- **THEN** the second clause matches and the member is defragmented
-
-#### Scenario: Last chance before NOSPACE
-- **WHEN** a member has `dbSize` of 1.9 GiB (95% usage) with 120 MiB free under a 2 GiB quota
-- **THEN** the third clause matches and the member is defragmented
-
-#### Scenario: Space in use is real data
-- **WHEN** a member has `dbSize` of 1.9 GiB with 50 MiB free under a 2 GiB quota
-- **THEN** the rule does not match and the member is not defragmented
+#### Scenario: Rule set
+- **WHEN** `defragRule` is set and the CronJob runs
+- **THEN** the tool runs with `--defrag-rule=<rule>`, and only the members matching the rule are defragmented
 
 ### Requirement: Default schedule and timeout
-The default `schedule` SHALL be `*/30 * * * *`, and the default `commandTimeout` SHALL be `90s`.
+The default `schedule` SHALL be `0 0 * * *` (once a day at midnight in `timeZone`, UTC by default), and the default `commandTimeout` SHALL be `90s`. A user-defined `schedule` SHALL be used as is.
 
 #### Scenario: Defaults applied
 - **WHEN** the plugin is enabled with no other settings
-- **THEN** the CronJob schedule is `*/30 * * * *` and the tool runs with `--command-timeout=90s`
+- **THEN** the CronJob schedule is `0 0 * * *` and the tool runs with `--command-timeout=90s`
+
+#### Scenario: Custom schedule
+- **WHEN** `schedule` is set to `30 3 * * 0`
+- **THEN** the CronJob schedule is `30 3 * * 0`
+
+### Requirement: Schedule time zone
+The CronJob SHALL always set `spec.timeZone` to the value of `timeZone`, which SHALL default to `UTC`. The system SHALL NOT detect the time zone of the nodes.
+
+#### Scenario: Default time zone
+- **WHEN** the plugin is enabled without `timeZone`
+- **THEN** the CronJob has `timeZone: UTC`, and with the default schedule it runs at midnight UTC
+
+#### Scenario: Explicit time zone
+- **WHEN** `timeZone` is set to `Asia/Tashkent`
+- **THEN** the CronJob has `timeZone: Asia/Tashkent`, and with the default schedule it runs at midnight in that time zone
 
 ### Requirement: Storage quota resolution
 When `storageQuotaBytes` is not set, the system SHALL use the value of `quota-backend-bytes` from `services.kubeadm.etcd.local.extraArgs`. If that is not set either, it SHALL use 2147483648 (2 GiB). The plugin and the `etcd_defrag` procedure SHALL resolve the quota in the same way.
@@ -215,7 +226,11 @@ The system SHALL provide a `migrate_kubemarine` patch that reinstalls the `/usr/
 - **THEN** `/usr/bin/etcdctl` on every control-plane node supports the `etcd-defrag` keyword, and `plugins.etcd-defrag.install` stays unchanged
 
 ### Requirement: Published maintenance procedure
-The public documentation SHALL describe etcd defragmentation in one Maintenance section. It SHALL cover decision criteria, enabling the plugin, disabling legacy automation, recovery, verification, failures, and known limitations, including single-node etcd, disk headroom, and air-gapped mirroring. Troubleshooting SHALL link to it.
+The public documentation SHALL describe etcd defragmentation in one Maintenance section. It SHALL cover the default behavior, enabling the plugin, changing the schedule and time zone, job history settings, optional conditional defragmentation with `defragRule`, disabling legacy automation, recovery, verification, failures, and known limitations, including single-node etcd, disk headroom, and air-gapped mirroring. Troubleshooting SHALL link to it.
+
+#### Scenario: Operator changes the run time using only the docs
+- **WHEN** an operator wants the CronJob to run at a different time or in a different time zone
+- **THEN** the Maintenance section shows which `schedule` and `timeZone` values to set and how to redeploy the plugin
 
 #### Scenario: Operator recovers from NOSPACE using only the docs
 - **WHEN** an operator follows the Maintenance section on a cluster with a NOSPACE alarm
