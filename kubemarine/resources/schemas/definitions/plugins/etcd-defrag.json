@@ -19,12 +19,17 @@
     },
     "schedule": {
       "type": "string",
-      "description": "Cron schedule of the etcd-defrag CronJob",
-      "default": "*/30 * * * *"
+      "description": "Cron schedule of the etcd-defrag CronJob. It is interpreted in the 'timeZone' time zone.",
+      "default": "0 0 * * *"
+    },
+    "timeZone": {
+      "type": "string",
+      "description": "IANA time zone name for the CronJob schedule, for example, 'Asia/Tashkent'",
+      "default": "UTC"
     },
     "defragRule": {
       "type": "string",
-      "description": "Rule that decides whether an etcd member should be defragmented. It is passed to etcd-defrag as '--defrag-rule'."
+      "description": "Optional rule that decides whether an etcd member should be defragmented. It is passed to etcd-defrag as '--defrag-rule'. If not set, every member is defragmented on every run."
     },
     "commandTimeout": {
       "type": "string",
@@ -35,6 +40,18 @@
       "type": ["integer", "string"],
       "description": "etcd storage quota in bytes. If not set, 'quota-backend-bytes' from 'services.kubeadm.etcd.local.extraArgs' is used, or 2147483648 if it is not set either."
     },
+    "jobsHistoryLimit": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of successful and, separately, failed Jobs kept by the CronJob",
+      "default": 7
+    },
+    "ttlSecondsAfterFinished": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Time in seconds after which a finished Job is deleted, including Jobs created manually from the CronJob",
+      "default": 604800
+    },
     "resources": {
       "$ref": "generic_plugin.json#/definitions/RequestsLimitsForContainer"
     }
@@ -42,7 +59,7 @@
   "propertyNames": {
     "anyOf": [
       {"$ref": "generic_plugin.json#/definitions/PropertyNames"},
-      {"enum": ["version", "namespace", "image", "schedule", "defragRule", "commandTimeout", "storageQuotaBytes", "resources"]}
+      {"enum": ["version", "namespace", "image", "schedule", "timeZone", "defragRule", "commandTimeout", "storageQuotaBytes", "jobsHistoryLimit", "ttlSecondsAfterFinished", "resources"]}
     ]
   }
 }

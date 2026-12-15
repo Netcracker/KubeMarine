@@ -8,13 +8,14 @@ metadata:
     app: etcd-defrag
 spec:
   schedule: {{ plugin["schedule"] | tojson }}
+  timeZone: {{ plugin["timeZone"] | tojson }}
   concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 48
-  failedJobsHistoryLimit: 48
+  successfulJobsHistoryLimit: {{ plugin["jobsHistoryLimit"] }}
+  failedJobsHistoryLimit: {{ plugin["jobsHistoryLimit"] }}
   jobTemplate:
     spec:
       backoffLimit: 0
-      ttlSecondsAfterFinished: 86400
+      ttlSecondsAfterFinished: {{ plugin["ttlSecondsAfterFinished"] }}
       template:
         metadata:
           labels:
@@ -48,7 +49,9 @@ spec:
                 - --cacert={{ etcd_certs["cacert"] }}
                 - --cert={{ etcd_certs["cert"] }}
                 - --key={{ etcd_certs["key"] }}
+                {%- if plugin["defragRule"] is defined %}
                 - {{ ("--defrag-rule=" ~ plugin["defragRule"]) | tojson }}
+                {%- endif %}
                 - --compaction=false
                 - --continue-on-error=false
                 - --move-leader

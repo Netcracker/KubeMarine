@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import unittest
+from typing import Optional
 from unittest import mock
 
 import yaml
@@ -22,7 +23,7 @@ from kubemarine.core import errors, static, utils
 from kubemarine.core import defaults
 from kubemarine.plugins import etcd_defrag
 
-DEFAULT_RULE = "(dbSizeFree/dbSize*100 >= 45 && dbSize >= 100*1024*1024) " \
+EXAMPLE_RULE = "(dbSizeFree/dbSize*100 >= 45 && dbSize >= 100*1024*1024) " \
                "|| (dbQuotaUsage >= 0.7 && dbSizeFree/dbQuota*100 >= 10) " \
                "|| (dbQuotaUsage >= 0.9 && dbSizeFree/dbQuota*100 >= 5)"
 
@@ -53,6 +54,24 @@ class InventoryTest(_EtcdDefragTest):
         with self.assertRaisesRegex(errors.FailException, r"Property name 'unknownProperty' is not one of"):
             self._new_cluster()
 
+    def test_overrides_accepted(self):
+        self.plugin.update({
+            'timeZone': 'Asia/Tashkent',
+            'defragRule': 'dbQuotaUsage > 0.5',
+            'jobsHistoryLimit': 24,
+            'ttlSecondsAfterFinished': 86400,
+        })
+        plugin = self._new_cluster().inventory['plugins']['etcd-defrag']
+        self.assertEqual('Asia/Tashkent', plugin['timeZone'])
+        self.assertEqual('dbQuotaUsage > 0.5', plugin['defragRule'])
+        self.assertEqual(24, plugin['jobsHistoryLimit'])
+        self.assertEqual(86400, plugin['ttlSecondsAfterFinished'])
+
+    def test_invalid_jobs_history_limit(self):
+        self.plugin['jobsHistoryLimit'] = 0
+        with self.assertRaisesRegex(errors.FailException, r"jobsHistoryLimit"):
+            self._new_cluster()
+
     def test_enriched_defaults(self):
         cluster = self._new_cluster()
         plugin = cluster.inventory['plugins']['etcd-defrag']
@@ -60,9 +79,12 @@ class InventoryTest(_EtcdDefragTest):
         self.assertEqual('etcd-defrag', plugin['namespace'])
         self.assertEqual(_expected_version(cluster), plugin['version'])
         self.assertEqual(f"ahrtr/etcd-defrag:{_expected_version(cluster)}", plugin['image'])
-        self.assertEqual('*/30 * * * *', plugin['schedule'])
-        self.assertEqual(DEFAULT_RULE, plugin['defragRule'])
+        self.assertEqual('0 0 * * *', plugin['schedule'])
+        self.assertEqual('UTC', plugin['timeZone'])
+        self.assertNotIn('defragRule', plugin)
         self.assertEqual('90s', plugin['commandTimeout'])
+        self.assertEqual(7, plugin['jobsHistoryLimit'])
+        self.assertEqual(604800, plugin['ttlSecondsAfterFinished'])
         self.assertNotIn('storageQuotaBytes', plugin)
         self.assertEqual({'requests': {'cpu': '50m', 'memory': '128Mi'},
                           'limits': {'cpu': '200m', 'memory': '128Mi'}},
@@ -148,7 +170,7 @@ class TemplatesTest(_EtcdDefragTest):
         return pod_spec
 
     @staticmethod
-    def _expected_args(rule: str = DEFAULT_RULE, quota: int = 2147483648, timeout: str = '90s'):
+    def _expected_args(rule: Optional[str] = None, quota: int = 2147483648, timeout: str = '90s'):
         return [
             'etcd-defrag',
             '--cluster',
@@ -156,7 +178,7 @@ class TemplatesTest(_EtcdDefragTest):
             '--cacert=/etc/kubernetes/pki/etcd/ca.crt',
             '--cert=/etc/kubernetes/pki/etcd/server.crt',
             '--key=/etc/kubernetes/pki/etcd/server.key',
-            f'--defrag-rule={rule}',
+            *([f'--defrag-rule={rule}'] if rule is not None else []),
             '--compaction=false',
             '--continue-on-error=false',
             '--move-leader',
@@ -184,14 +206,15 @@ class TemplatesTest(_EtcdDefragTest):
         self.assertEqual('etcd-defrag', cronjob['metadata']['namespace'])
 
         spec = cronjob['spec']
-        self.assertEqual('*/30 * * * *', spec['schedule'])
+        self.assertEqual('0 0 * * *', spec['schedule'])
+        self.assertEqual('UTC', spec['timeZone'])
         self.assertEqual('Forbid', spec['concurrencyPolicy'])
-        self.assertEqual(48, spec['successfulJobsHistoryLimit'])
-        self.assertEqual(48, spec['failedJobsHistoryLimit'])
+        self.assertEqual(7, spec['successfulJobsHistoryLimit'])
+        self.assertEqual(7, spec['failedJobsHistoryLimit'])
 
         job_spec = spec['jobTemplate']['spec']
         self.assertEqual(0, job_spec['backoffLimit'])
-        self.assertEqual(86400, job_spec['ttlSecondsAfterFinished'])
+        self.assertEqual(604800, job_spec['ttlSecondsAfterFinished'])
 
         pod_spec = self._pod_spec(cronjob)
         self.assertEqual('Never', pod_spec['restartPolicy'])
@@ -222,21 +245,29 @@ class TemplatesTest(_EtcdDefragTest):
                          container['resources'])
 
     def test_cronjob_overrides(self):
-        rule = 'dbQuotaUsage > 0.5 && dbSizeFree > 1'
+        rule = EXAMPLE_RULE
         resources = {'requests': {'cpu': '10m', 'memory': '64Mi'}, 'limits': {'cpu': '1', 'memory': '256Mi'}}
         self.plugin.update({
             'namespace': 'custom-namespace',
             'image': 'custom/etcd-defrag:v1',
             'schedule': '0 * * * *',
+            'timeZone': 'Asia/Tashkent',
             'defragRule': rule,
             'commandTimeout': '5m',
             'storageQuotaBytes': 8589934592,
+            'jobsHistoryLimit': 24,
+            'ttlSecondsAfterFinished': 86400,
             'resources': resources,
             'installation': {'registry': 'plugin.registry'},
         })
         cronjob = self._render_cronjob()
         self.assertEqual('custom-namespace', cronjob['metadata']['namespace'])
-        self.assertEqual('0 * * * *', cronjob['spec']['schedule'])
+        spec = cronjob['spec']
+        self.assertEqual('0 * * * *', spec['schedule'])
+        self.assertEqual('Asia/Tashkent', spec['timeZone'])
+        self.assertEqual(24, spec['successfulJobsHistoryLimit'])
+        self.assertEqual(24, spec['failedJobsHistoryLimit'])
+        self.assertEqual(86400, spec['jobTemplate']['spec']['ttlSecondsAfterFinished'])
 
         container = self._pod_spec(cronjob)['containers'][0]
         self.assertEqual('plugin.registry/custom/etcd-defrag:v1', container['image'])

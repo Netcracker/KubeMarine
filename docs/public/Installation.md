@@ -4931,8 +4931,9 @@ At this point dashboard will become unavailable.
 Before proceeding, visit [official etcd-defrag repository](https://github.com/ahrtr/etcd-defrag).
 
 The plugin deploys a CronJob that periodically defragments etcd members to keep the etcd database well below its storage quota.
-The CronJob runs the `etcd-defrag` tool on a control-plane node. The tool checks every member against the `defragRule`,
-and defragments only matching members, one at a time. The leader is moved to another member before it is defragmented.
+The CronJob runs the `etcd-defrag` tool on a control-plane node once a day at midnight UTC by default.
+It defragments every member, one at a time, and the leader is moved to another member before it is defragmented.
+If `defragRule` is specified, only the members that match the rule are defragmented.
 
 By default, the plugin is not installed. Before enabling it, read the [Etcd Defragmentation](Maintenance.md#etcd-defragmentation) section,
 especially if the cluster has a single control-plane node or custom defragmentation automation.
@@ -4958,14 +4959,20 @@ plugins:
     namespace: "etcd-defrag"
     # Image without registry. The registry is taken from 'installation.registry'.
     image: 'ahrtr/etcd-defrag:{{ plugins["etcd-defrag"].version }}'
-    # Cron schedule of the CronJob.
-    schedule: "*/30 * * * *"
-    # Members are defragmented only if the rule matches.
-    defragRule: "(dbSizeFree/dbSize*100 >= 45 && dbSize >= 100*1024*1024) || (dbQuotaUsage >= 0.7 && dbSizeFree/dbQuota*100 >= 10) || (dbQuotaUsage >= 0.9 && dbSizeFree/dbQuota*100 >= 5)"
+    # Cron schedule of the CronJob. It is interpreted in the 'timeZone' time zone.
+    schedule: "0 0 * * *"
+    # IANA time zone name for the schedule, for example, 'Asia/Tashkent'.
+    timeZone: "UTC"
+    # Optional. If specified, members are defragmented only if the rule matches. Not specified by default.
+    defragRule: <not specified>
     # Timeout of each etcd-defrag command, such as defragmentation of one member.
     commandTimeout: "90s"
     # etcd storage quota in bytes, see the note below.
     storageQuotaBytes: <detected>
+    # Number of successful and, separately, failed Jobs kept by the CronJob.
+    jobsHistoryLimit: 7
+    # Time in seconds after which a finished Job is deleted, including Jobs created manually from the CronJob.
+    ttlSecondsAfterFinished: 604800
     resources:
       requests:
         cpu: 50m
@@ -4978,7 +4985,9 @@ plugins:
 ```
 
 **Note**:
-* The CronJob runs with `concurrencyPolicy: Forbid` and without retries. The history of both successful and failed Jobs is kept for about one day.
+* The CronJob runs with `concurrencyPolicy: Forbid` and without retries. With the default schedule, the history of both successful and failed Jobs is kept for 7 days.
+  If you make the schedule more frequent, increase `jobsHistoryLimit` to keep the same history period.
+* Do not use the `CRON_TZ=` or `TZ=` prefix in `schedule`. Kubernetes does not support it. Use `timeZone` instead.
 * The pods run with `hostNetwork` as the root user, and mount `/etc/kubernetes/pki/etcd` from the host,
   so the renewed etcd certificates are used without redeploying the plugin.
 * If `storageQuotaBytes` is not specified, the value of `quota-backend-bytes` from `services.kubeadm.etcd.local.extraArgs` is used.
@@ -4987,7 +4996,7 @@ plugins:
 * The image is pulled from `ghcr.io` by default. If `plugin_defaults.installation.registry` or `plugins.etcd-defrag.installation.registry` is specified, it is used instead.
 * In air-gapped environments, mirror the etcd-defrag image to the private registry even if the plugin is not installed,
   because the image is also used by the [Etcd Defrag Procedure](Maintenance.md#etcd-defrag-procedure).
-* The rule, schedule, and limitations are explained in the [Etcd Defragmentation](Maintenance.md#etcd-defragmentation) section.
+* The schedule, the optional rule, and the limitations are explained in the [Etcd Defragmentation](Maintenance.md#etcd-defragmentation) section.
 
 ##### local-path-provisioner
 
