@@ -33,7 +33,12 @@ packages:
     version_ubuntu26.04: false
 plugins:
   calico: []
-  nginx-ingress-controller: []
+  nginx-ingress-controller:
+  - v1.34.1
+  - v1.34.2
+  - v1.35.0
+  - v1.36.0
+  - v1.37.0
   kubernetes-dashboard: []
   headlamp: []
   local-path-provisioner: []

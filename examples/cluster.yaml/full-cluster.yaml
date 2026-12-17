@@ -378,7 +378,7 @@ plugins:
     installation:
       priority: 1
     controller:
-      image: ghcr.io/netcracker/ingress-nginx/controller:v1.16.0
+      image: ghcr.io/netcracker/ingress-nginx/controller:v1.16.1
       ssl:
         enableSslPassthrough: false
         default-certificate:
