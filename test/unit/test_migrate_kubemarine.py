@@ -827,29 +827,6 @@ class UpgradeBalancers(unittest.TestCase):
         return resources
 
 
-class ReinstallEtcdctlTest(unittest.TestCase):
-    def setUp(self):
-        self.inventory, self.context = generate_environment(get_kubernetes_versions()[-1], scheme=demo.FULLHA)
-        self.nodes_context = demo.generate_nodes_context(self.inventory)
-
-    def test_reinstall_on_control_planes_only(self):
-        for plugin_section in (None, {'install': True}):
-            with self.subTest(f"plugin section: {plugin_section}"):
-                if plugin_section is not None:
-                    self.inventory['plugins'] = {'etcd-defrag': dict(plugin_section)}
-
-                resources = test_utils.FakeResources(self.context, self.inventory, nodes_context=self.nodes_context)
-                with mock.patch('kubemarine.patches.reinstall_etcdctl_thirdparty.install_thirdparty') as install:
-                    flow.run_actions(resources, [get_patch_by_id('reinstall_etcdctl_thirdparty').action])
-
-                group, thirdparty = install.call_args[0]
-                self.assertEqual('/usr/bin/etcdctl', thirdparty)
-                self.assertEqual(resources.cluster().nodes['control-plane'].get_nodes_names(),
-                                 group.get_nodes_names())
-                self.assertEqual(plugin_section, resources.inventory().get('plugins', {}).get('etcd-defrag'),
-                                 "plugins.etcd-defrag should not be changed")
-
-
 class RunPatchesSequenceTest(unittest.TestCase):
     def setUp(self):
         self.prepare_environment()
