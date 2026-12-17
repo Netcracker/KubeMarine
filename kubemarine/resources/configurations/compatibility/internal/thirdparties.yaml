@@ -10,6 +10,8 @@ kubeadm:
     sha1: 3b332029396ff8f3e056c29a005d62fe6b09d05f
   v1.36.0:
     sha1: 7132c7c775d2c8efde7b6ffda23532f6249fb4a1
+  v1.36.8:
+    sha1: 767622f1523d9c785b06d7a9e58a1e701aa19d5a
   v1.37.0:
     sha1: 29adf8386566c7dbfc173e1f9d6a46b345a19586
 kubelet:
@@ -21,6 +23,8 @@ kubelet:
     sha1: 0ad7d08b9de3a526869088e0d0a2de4d6f5ffabc
   v1.36.0:
     sha1: 0ca6f9f04cf5fea2655929413d5376432c6b39f6
+  v1.36.8:
+    sha1: abe8f75dcd6f729891f9ea99756c4e53018e0026
   v1.37.0:
     sha1: e832e8d37adad058cf6d5795ecbe17fe73ceffb6
 kubectl:
@@ -32,6 +36,8 @@ kubectl:
     sha1: 8873116ce8aa124b6a3fed5f76e6b0b0989f87a3
   v1.36.0:
     sha1: f5306f5010f8775dfc3a885ad87c6c7f5921bbf7
+  v1.36.8:
+    sha1: e0b0b250c47b93e46eac2ec5af02e2e4b7bb4402
   v1.37.0:
     sha1: f3860d99ca334a7716c597755a125efcba4d670f
 calicoctl:
@@ -47,6 +53,9 @@ calicoctl:
     version: v3.32.0
     sha1: a542ce4af15481a1d99297d39621710b094222b2
   v1.36.0:
+    version: v3.32.0
+    sha1: a542ce4af15481a1d99297d39621710b094222b2
+  v1.36.8:
     version: v3.32.0
     sha1: a542ce4af15481a1d99297d39621710b094222b2
   v1.37.0:
@@ -67,6 +76,9 @@ crictl:
   v1.36.0:
     version: v1.36.0
     sha1: 8abff03f7296e8fca9ef7db18f29be3638ae874e
+  v1.36.8:
+    version: v1.36.0
+    sha1: 8abff03f7296e8fca9ef7db18f29be3638ae874e
   v1.37.0:
     version: v1.37.0
     sha1: 59081a9148a57d02820a644d7d6b78fe10c459dd
@@ -81,6 +93,9 @@ etcdutl:
     version: v3.6.6
     sha1: 7e6df3e42fb5e99dc2b983e0b08fa55629b16b52
   v1.36.0:
+    version: v3.6.8
+    sha1: eaacf285474634db11a45973084a99e5f85784bd
+  v1.36.8:
     version: v3.6.8
     sha1: eaacf285474634db11a45973084a99e5f85784bd
   v1.37.0:

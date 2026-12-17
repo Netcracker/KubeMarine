@@ -687,7 +687,7 @@ class ClusterEnrichOptimization(unittest.TestCase):
         inventory['services'].setdefault('kubeadm', {})['kubernetesVersion'] = 'v1.34.2'
 
         procedure_inventory = demo.generate_procedure_inventory('upgrade')
-        upgrade_plan = ['v1.35.0', 'v1.36.0']
+        upgrade_plan = ['v1.35.0', 'v1.36.8']
         procedure_inventory['upgrade_plan'] = upgrade_plan
 
         context = demo.create_silent_context(['fake.yaml', '--without-act'], procedure='upgrade')

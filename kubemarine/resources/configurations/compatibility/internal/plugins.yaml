@@ -13,6 +13,8 @@ calico:
     version: v3.32.0
   v1.36.0:
     version: v3.32.0
+  v1.36.8:
+    version: v3.32.0
   v1.37.0:
     version: v3.32.2
 nginx-ingress-controller:
@@ -26,6 +28,9 @@ nginx-ingress-controller:
     version: v1.16.0
     webhook-version: v1.6.9
   v1.36.0:
+    version: v1.16.0
+    webhook-version: v1.6.9
+  v1.36.8:
     version: v1.16.0
     webhook-version: v1.6.9
   v1.37.0:
@@ -44,6 +49,9 @@ kubernetes-dashboard:
   v1.36.0:
     version: v2.7.0
     metrics-scraper-version: v1.0.8
+  v1.36.8:
+    version: v2.7.0
+    metrics-scraper-version: v1.0.8
   v1.37.0:
     version: v2.7.0
     metrics-scraper-version: v1.0.8
@@ -58,6 +66,9 @@ local-path-provisioner:
     version: v0.0.32
     alpine-version: 3.24.2
   v1.36.0:
+    version: v0.0.32
+    alpine-version: 3.24.2
+  v1.36.8:
     version: v0.0.32
     alpine-version: 3.24.2
   v1.37.0:
@@ -83,6 +94,12 @@ envoy-gateway:
     kubectl-version: 0.0.11
     ratelimit-version: 0482748e
   v1.36.0:
+    version: 2.6.1
+    envoyGateway-version: v1.9.2
+    envoy-version: distroless-v1.39.1
+    kubectl-version: 0.0.11
+    ratelimit-version: 0482748e
+  v1.36.8:
     version: 2.6.1
     envoyGateway-version: v1.9.2
     envoy-version: distroless-v1.39.1
@@ -131,6 +148,15 @@ openstack-cinder-csi:
     livenessprobe-version: v2.17.0
     nodeDriverRegistrar-version: v2.15.0
     plugin-version: v1.35.0
+  v1.36.8:
+    version: 2.35.0
+    attacher-version: v4.10.0
+    provisioner-version: v5.3.0
+    snapshotter-version: v8.4.0
+    resizer-version: v1.14.0
+    livenessprobe-version: v2.17.0
+    nodeDriverRegistrar-version: v2.15.0
+    plugin-version: v1.35.0
   v1.37.0:
     version: 2.36.2
     attacher-version: v4.10.0
@@ -148,6 +174,8 @@ csi-snapshot-controller:
   v1.35.0:
     version: 8.5.0
   v1.36.0:
+    version: 8.5.0
+  v1.36.8:
     version: 8.5.0
   v1.37.0:
     version: 8.5.0

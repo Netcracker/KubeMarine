@@ -329,7 +329,7 @@ class UpgradePackagesEnrichment(_AbstractUpgradeEnrichmentTest):
                     self.new_cluster()
 
     def test_require_package_redefinition_version_templates(self):
-        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.0'
+        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.8'
         for template in (False, True):
             with self.subTest(f"template: {template}"), \
                     utils.assert_raises_kme(
@@ -552,7 +552,7 @@ class UpgradePluginsEnrichment(utils.CommonTest, _AbstractUpgradeEnrichmentTest)
             self.new_cluster()
 
     def test_require_image_redefinition_version_templates(self):
-        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.0'
+        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.8'
         for template in (False, True):
             with self.subTest(f"template: {template}"), \
                     utils.assert_raises_kme(
@@ -866,7 +866,7 @@ class ThirdpartiesEnrichment(_AbstractUpgradeEnrichmentTest):
             self.new_cluster()
 
     def test_require_source_redefinition_version_templates(self):
-        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.0'
+        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.8'
         for template in (False, True):
             with self.subTest(f"template: {template}"), \
                     utils.assert_raises_kme(
@@ -941,7 +941,7 @@ class UpgradeContainerdConfigEnrichment(_AbstractUpgradeEnrichmentTest):
             self.new_cluster()
 
     def test_require_sandbox_image_redefinition_version_templates(self):
-        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.0'
+        before, through1, through2, after = 'v1.34.1', 'v1.34.2', 'v1.35.0', 'v1.36.8'
         for template in (False, True):
             with self.subTest(f"template: {template}"), \
                     utils.assert_raises_kme(
@@ -1025,7 +1025,7 @@ class UpgradeContainerdConfigEnrichment(_AbstractUpgradeEnrichmentTest):
 
 class InventoryRecreation(_AbstractUpgradeEnrichmentTest):
     def setUp(self):
-        self.setUpVersions('v1.34.1', ['v1.34.2', 'v1.35.0', 'v1.36.0'])
+        self.setUpVersions('v1.34.1', ['v1.34.2', 'v1.35.0', 'v1.36.8'])
 
     def package_names(self, services: dict, package: str, package_names) -> None:
         services.setdefault('packages', {}).setdefault('associations', {}) \
