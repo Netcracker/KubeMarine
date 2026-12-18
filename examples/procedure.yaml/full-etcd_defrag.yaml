@@ -1,0 +1,4 @@
+command_timeout: 90s
+compaction: true
+auto_disalarm: true
+dry_run: false

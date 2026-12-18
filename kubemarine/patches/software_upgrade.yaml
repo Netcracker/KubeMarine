@@ -41,6 +41,7 @@ plugins:
   - v1.37.0
   kubernetes-dashboard: []
   headlamp: []
+  etcd-defrag: []
   local-path-provisioner: []
   envoy-gateway:
   - v1.34.1

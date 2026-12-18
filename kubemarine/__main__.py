@@ -101,6 +101,10 @@ procedures = OrderedDict({
         'description': "Reboot Kubernetes nodes",
         'group': 'maintenance'
     },
+    'etcd_defrag': {
+        'description': "Defragment etcd members, including recovery from exceeded storage quota",
+        'group': 'maintenance'
+    },
     'check_iaas': {
         'description': "Check environment for compliance with IAAS requirements",
         'group': 'checks'

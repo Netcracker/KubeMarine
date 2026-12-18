@@ -144,6 +144,10 @@ class Plugins(SoftwareType):
                     headlamp.get_image_version(plugin_version)
                     new_settings["alpine-version"] = k8s_settings["alpine"]
 
+                # etcd-defrag has no downloaded manifest, so only the image version is tracked.
+                if plugin_name == "etcd-defrag":
+                    new_settings = {'version': plugin_version}
+
                 compatibility_map.reset_software_settings(plugin_name, k8s_version, new_settings)
 
             validate_compatibility_map(compatibility_map, plugin_name)
