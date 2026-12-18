@@ -9,8 +9,13 @@ This section describes the features and steps for performing maintenance procedu
     - [Backup Procedure](#backup-procedure)
     - [Restore Procedure](#restore-procedure)
     - [Add Node Procedure](#add-node-procedure)
-      - [Operating System Migration](#operating-system-migration)
     - [Remove Node Procedure](#remove-node-procedure)
+    - [Operating System Migration](#operating-system-migration)
+      - [OS Migration Compatibility](#os-migration-compatibility)
+      - [OS Migration Limitations](#os-migration-limitations)
+      - [OS Migration Preparation](#os-migration-preparation)
+      - [OS Migration Steps](#os-migration-steps)
+      - [Completing OS Migration](#completing-os-migration)
     - [Reconfigure Procedure](#reconfigure-procedure)
     - [Manage PSS Procedure](#manage-pss-procedure)
     - [Reboot Procedure](#reboot-procedure)
@@ -1015,23 +1020,117 @@ The `remove_node` procedure executes the following sequence of tasks:
 
 ## Operating System Migration
 
-To change the operating system on an already running cluster:
+This section describes how to change the operating system (OS) of the nodes in a running cluster, either to another distributive or to another version of the same distributive.
 
-1. Start Kubemarine IAAS and PAAS checks, make sure that the cluster is operating correctly and without any problems.
-1. Backup the entire cluster and virtual machine snapshots.
-1. Run the Remove node procedure for the node you want to migrate with an old OS.
-1. Backup/restore/migrate service-specific data from the old node to a new one.
-1. Run the Add node procedure for the node you are migrating with the new OS. The old node can be redeployed with the new OS, or another with a new OS used.
-1. Start Kubemarine IAAS and PAAS checks, make sure all services, pods, entire cluster are healthy and running correctly.
-1. If something is not functioning correctly in the cluster, manually correct it before resuming.
-1. Start the migration for the next node, and migrate all the remaining nodes.
-1. After the migration finished, manually replace all OS-specific information in your `cluster.yaml`: repositories, packages, and associations, if any. Also pay attention to their versions. In further procedures, use only the new inventory instead of the old one.
+Kubemarine does not change the OS of a node in place. Each node is replaced using the [Remove Node](#remove-node-procedure) and [Add Node](#add-node-procedure) procedures. This section describes only the additional steps and limitations that apply during the OS migration. For details about the procedures, refer to their sections.
 
-**Note**: It is possible to migrate the OS removing/adding groups of nodes, not only for a single node. However, be careful with the selected group of nodes - incorrectly selected nodes for removal or their amount can damage the cluster or lead it to an unusable state. Select the nodes at your discretion.
+The time during which the cluster contains nodes with both the source OS and the target OS is called the mixed-OS period.
 
-**Warning**: It is necessary to complete the procedure and completely migrate all nodes to a single operating system. The cluster and services can exist on different operating systems, but if you need to immediately perform any maintenance procedure, Kubemarine does not allow you to do this, since the cluster is in an inconsistent state with another maintenance procedure not yet completed.
+**Warning**: Plan the migration so that it can be completed without long interruptions. Do not run other maintenance procedures, change the Kubernetes version, or change the Kubemarine version during the mixed-OS period.
 
-**Warning**: In case when you use custom associations, you need to specify them simultaneously for all types of operating systems. For more information, refer to the [associations](Installation.md#associations) section in the _Kubemarine Installation Procedure_.
+### OS Migration Compatibility
+
+Use one Kubemarine release for the whole migration. This release must support the source OS, the target OS, and the current Kubernetes version of the cluster. Check the documentation and configuration **of the selected release**, not of the latest one:
+
+* Supported OS versions are listed in [Prerequisites for Cluster Nodes](Installation.md#prerequisites-for-cluster-nodes) and in `compatibility_map.distributives` of [globals.yaml](/kubemarine/resources/configurations/globals.yaml).
+* Supported Kubernetes versions are listed in [kubernetes_versions.yaml](/kubemarine/resources/configurations/compatibility/kubernetes_versions.yaml).
+
+If no release supports all of them, first complete a separate supported change, for example, a Kubernetes upgrade. If the cluster was last managed by a different Kubemarine release, complete the [Kubemarine Migration Procedure](#kubemarine-migration-procedure) before the OS migration.
+
+Also make sure that the plugins, the applications, and their storage and network drivers support the target OS.
+
+### OS Migration Limitations
+
+The following limitations apply during the mixed-OS period. Some of them apply only if the source OS and the target OS belong to different OS families, as listed in the [associations](Installation.md#associations) section. The OS family does not always match the distributive name. For example, Ubuntu 22.04 → 24.04 is a migration within the same `debian` family, while Ubuntu 24.04 → 26.04 (`debian` → `ubuntu26.04`) and RHEL-based 8 → 9 (`rhel8` → `rhel9`) are migrations between different OS families.
+
+|Area|Different versions, same OS family|Different OS families|
+|---|---|---|
+|`check_iaas`|Check `008 Distributive` returns a warning. Checks `013 Package Repositories` and `014 Package Availability` can return warnings for the nodes with the source OS, because their repositories differ from the ones in `cluster.yaml`.|Checks `008 Distributive` and `013 Package Repositories` return warnings. If the repositories are specified directly in `cluster.yaml`, check `014 Package Availability` fails, because they use the format of the target OS package manager. If the repositories are specified as a path to a file, check `014` returns warnings for the nodes with the source OS.|
+|`check_paas`|Package version checks `205` and `206` fail.|Package version checks `205` and `206` fail.|
+|Package versions|Versions of installed packages are not cached. New nodes use the package versions from the inventory or the Kubemarine defaults.|Same as for the same OS family.|
+|`backup`|No limitation.|The procedure fails.|
+|`upgrade`, `migrate_kubemarine`|Not blocked, but must not be run.|Blocked with the [KME0012](Troubleshooting.md#kme0012-procedure-restricted-by-os-family-compatibility) error.|
+|`associations`|The same OS family section is used for all nodes.|Associations that are not under an OS family section cause an error.|
+
+Investigate every other warning or failure before you continue. Package versions and package availability cannot be verified reliably during the mixed-OS period, so check them manually on the new nodes.
+
+### OS Migration Preparation
+
+Complete the following steps before you replace the first node:
+
+1. Run `check_iaas` and `check_paas`. Fix all failures, and save the reports as a baseline.
+1. Select the replacement method:
+   * **Add first** (preferred): add a new node with the target OS, then remove the old node. The capacity is not reduced, but the new node must have a unique name and addresses.
+   * **Remove first**: remove the old node, reinstall it with the target OS, and add it again with the same name and addresses. The capacity and fault tolerance are reduced until the node is added again. For example, with three control planes, the failure of one more etcd member stops etcd. Do not use this method if the cluster has a single control plane.
+1. For each node, save the configuration that is lost when the node is removed or reinstalled:
+   * Labels, taints, and annotations that were added manually. Specify the labels and taints in the `add_node` procedure inventory, and add the annotations manually after the node is added.
+   * Mount settings of additional disks. Kubemarine does not format or mount disks, so configure the mounts on the target OS before you run `add_node`.
+   * Data that is stored on the node, for example, local persistent volumes. Migrate it with the tools recommended for each application.
+1. If the node names or addresses change, update the references to them in `cluster.yaml`, for example, in `vrrp_ips`, and in external systems.
+1. Update the inventory for the target OS, as described in [Updating the Inventory for the Target OS](#updating-the-inventory-for-the-target-os).
+1. Create the backups, as described in [OS Migration Backups](#os-migration-backups).
+
+**Warning**: Removing a control plane deletes the contents of `/var/lib/etcd`, even if a separate disk is mounted there.
+
+#### Updating the Inventory for the Target OS
+
+`add_node` uses the current `cluster.yaml` to configure the new nodes. Therefore, **update the OS-specific settings before you add the first node with the target OS**, not at the end of the migration. Save a copy of the original `cluster.yaml` first.
+
+|Setting|Required action|
+|---|---|
+|`services.packages.package_manager`|Replace the repositories with the repositories for the target OS, in the format of its package manager.|
+|`services.packages.install`, `upgrade`, `remove`|Replace the package names and versions with the ones for the target OS.|
+|`services.packages.associations`|If the OS families are different, specify custom values under the sections of both OS families. If the OS family is the same, make sure that the values are correct for the target OS. Because the package versions are not cached, specify the required versions explicitly.|
+|`services.kubeadm_kubelet.resolvConf`|Make sure that the value is correct for the target OS. Specify `/etc/resolv.conf` only if this file is configured statically on the target OS, and not if it is managed by `systemd-resolved`. For more information, refer to the [kubelet resolvConf configuration](Installation.md#kubelet-resolvconf-configuration) section in the _Kubemarine Installation Procedure_.|
+|`vrrp_ips`|Network interface names often change with the OS. If an interface is specified, make sure that it exists on the balancers with the target OS.|
+|`node_defaults`|If the connection user or key is different on the target OS, specify it for each new node. Do not change the default value while the nodes with the source OS use it.|
+
+Also make sure that the other custom settings, for example, in `services.ntp`, `services.modprobe`, `services.sysctl`, `services.kernel_security`, and `services.cri`, are supported on the target OS.
+
+**Warning**: After the repositories and packages are changed, the inventory is no longer suitable for configuring the nodes with the source OS. Until the migration is finished, use it only for the checks and the `add_node` and `remove_node` procedures.
+
+**Warning**: Do not use `--without-act` with the working `cluster.yaml` as a dry run of `add_node` or `remove_node`. The tasks are not executed, but `cluster.yaml` is still updated.
+
+#### OS Migration Backups
+
+Before you add the first node with the target OS, run the [Backup Procedure](#backup-procedure) and back up the application data.
+
+If the OS families are different, the Backup Procedure is not available during the mixed-OS period. Instead, create an etcd snapshot **before each node replacement**. Run the following commands as the `root` user on a control plane that is not being replaced, where `<INTERNAL_IP>` is its internal address:
+
+```bash
+SNAPSHOT=os-migration-snapshot-$(date +%Y%m%d%H%M%S).db
+etcdctl snapshot save /var/lib/etcd/${SNAPSHOT} --endpoints=https://<INTERNAL_IP>:2379
+mv /var/lib/etcd/${SNAPSHOT} /root/
+```
+
+The timestamp in the file name keeps the snapshots of the previous replacements.
+
+Copy the snapshot outside the cluster nodes. Also keep the backups of `/etc/kubernetes/pki` and, if encryption at rest is enabled, of the encryption configuration and keys, because an etcd snapshot does not contain them.
+
+### OS Migration Steps
+
+Replace the nodes in the following order:
+
+1. Workers
+1. Balancers
+1. Control planes
+
+If a node has several roles, replace it at the stage of its last role in this list. Start with one worker that has no critical workload or local data. Several workers can be replaced at a time if the capacity allows this. Replace balancers and control planes **one at a time**.
+
+For each node:
+
+1. Before you remove a worker, cordon it. The `remove_node` procedure restarts CoreDNS before it drains the node, and the restarted pods must not be scheduled on this node. Before you remove a balancer with VRRP, move the VRRP IP to another balancer, for example, by running `systemctl stop keepalived` on the balancer being removed, and check that the IP is assigned to another balancer.
+1. Replace the node with the selected method using the [Add Node](#add-node-procedure) and [Remove Node](#remove-node-procedure) procedures. With the "remove first" method, make sure that the node data is copied outside the node before you reinstall the OS.
+1. Check that the new node has the expected OS, labels, and taints, and add the saved annotations. Check the package versions and the mount points manually.
+1. Run the IAAS and PAAS checks, and compare the results with the baseline and [OS Migration Limitations](#os-migration-limitations). Continue with the next node only when there are no unexpected results.
+
+**Warning**: Do not restore a backup created on the source OS to nodes with the target OS, because the [Restore Procedure](#restore-procedure) restores OS-specific files. To restore etcd from a snapshot created during the mixed-OS period, refer to [Manual Etcd Restoration from a Snapshot](Troubleshooting.md#manual-etcd-restoration-from-a-snapshot).
+
+### Completing OS Migration
+
+1. Remove the source OS settings from `cluster.yaml`, for example, associations and connection parameters.
+1. Run the IAAS and PAAS checks. The results caused by the mixed-OS period must no longer be present.
+1. Run the [Backup Procedure](#backup-procedure) to create a new full backup of the migrated cluster.
 
 ## Reconfigure Procedure
 
