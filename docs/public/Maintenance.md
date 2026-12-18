@@ -496,7 +496,7 @@ The `upgrade` procedure executes the following sequence of tasks:
 * plugins
 * overview
 
-**Note**: The backup procedure runs defore the upgrade as a part of the upgrade tasks. It stores the backup archive on control plane nodes in `/etc/kubemarine/backup.tar.gz` file. Pay attention, in case of seqential upgrade, the backup procedure runs only once to reduce time consumption.
+**Note**: The backup procedure runs before the upgrade as a part of the upgrade tasks. It stores the backup archive on control plane nodes in `/etc/kubemarine/backup.tar.gz` file. Pay attention, in case of sequential upgrade, the backup procedure runs only once to reduce time consumption. The backup during the upgrade includes the ETCD snapshot, node files, and the cluster inventory, but it does not export Kubernetes resources (such as Deployments, ConfigMaps, etc.). If you need a backup of Kubernetes resources, run the [Backup Procedure](#backup-procedure) separately with the required `backup_plan.kubernetes` configuration.
 
 ## Backup Procedure
 

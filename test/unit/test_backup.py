@@ -174,13 +174,14 @@ class TestBackupTasks(test_utils.CommonTest):
 
     def test_export_default_kubernetes(self):
         self.args['tasks'] = 'export.kubernetes'
-        self._stub_load_namespaces()
-        self._stub_load_resources()
 
         backup_all_procedure = demo.generate_procedure_inventory('backup')
 
-        with self._mock_download():
-            self._run(backup_all_procedure)
+        self._run(backup_all_procedure)
+
+        kubectl_calls = [args for items in self.fake_shell.history.values() for item in items
+                         for args in item['args'] if 'kubectl' in args]
+        self.assertFalse(kubectl_calls, "No kubectl commands should be run if no resources are requested")
 
         descriptor = self.resources.cluster_if_initialized().context['backup_descriptor']['kubernetes']['resources']
         self.assertEqual({}, descriptor, "Not expected resulting list of resources")

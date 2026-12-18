@@ -591,25 +591,33 @@ class ExportKubernetesDownloader:
 
 
 def export_kubernetes(cluster: KubernetesCluster) -> None:
-    backup_directory = prepare_backup_tmpdir(cluster.log, cluster.context)
-    control_plane = cluster.nodes['control-plane'].get_any_member()
     backup_kubernetes = cluster.procedure_inventory.get('backup_plan', {}).get('kubernetes', {})
     logger = cluster.log
 
+    proposed_namespaces = backup_kubernetes.get('namespaced_resources', {}).get('namespaces', 'all')
+    proposed_namespaced_resources = backup_kubernetes.get('namespaced_resources', {}).get('resources', [])
+    proposed_nonnamespaced_resources = backup_kubernetes.get('nonnamespaced_resources', [])
+
+    if not proposed_namespaced_resources and not proposed_nonnamespaced_resources:
+        logger.debug('No Kubernetes resources are requested for backup, skipping')
+        return
+
+    backup_directory = prepare_backup_tmpdir(cluster.log, cluster.context)
+    control_plane = cluster.nodes['control-plane'].get_any_member()
+
     logger.debug('Loading namespaces:')
     loaded_namespaces = _load_namespaces(logger, control_plane)
-    proposed_namespaces = backup_kubernetes.get('namespaced_resources', {}).get('namespaces', 'all')
     namespaces = _filter_resources_by_proposed(logger, loaded_namespaces, proposed_namespaces, 'namespace')
 
     logger.debug('Loading namespaced resource types:')
     loaded_resources = _load_resources(logger, control_plane, True)
-    proposed_resources = backup_kubernetes.get('namespaced_resources', {}).get('resources', [])
-    namespaced_resources = _filter_resources_by_proposed(logger, loaded_resources, proposed_resources, 'resource')
+    namespaced_resources = _filter_resources_by_proposed(logger, loaded_resources, proposed_namespaced_resources,
+                                                         'resource')
 
     logger.debug('Loading non-namespaced resource types:')
     loaded_resources = _load_resources(logger, control_plane, False)
-    proposed_resources = backup_kubernetes.get('nonnamespaced_resources', [])
-    nonnamespaced_resources = _filter_resources_by_proposed(logger, loaded_resources, proposed_resources, 'resource')
+    nonnamespaced_resources = _filter_resources_by_proposed(logger, loaded_resources,
+                                                            proposed_nonnamespaced_resources, 'resource')
 
     logger.debug('Loading resources:')
     start = time.time()

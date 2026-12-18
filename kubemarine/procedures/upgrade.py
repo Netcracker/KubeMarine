@@ -239,18 +239,11 @@ def run_backup(cluster: KubernetesCluster) -> None:
     backup_plan: Dict[str, dict] = {
         'etcd': {
             'source_node': cluster.nodes['control-plane'].get_any_member().get_node_name()
-            },
+        },
         'nodes': {
             "/etc/resolv.conf": True,
             "/root": True,
             "/etc/hosts": False
-            },
-        'kubernetes': {
-            "namespaced_resources": {
-                "namespaces": "all",
-                "resources": "all"
-            },
-            "nonnamespaced_resources": "all"
         }
     }
     cluster.context.setdefault('backup_descriptor', {
