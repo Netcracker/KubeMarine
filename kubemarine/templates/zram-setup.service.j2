@@ -2,16 +2,31 @@
 Description=Create zram mount for path {{ path }}
 DefaultDependencies=no
 Wants=systemd-modules-load.service
+Wants=systemd-udevd.service
 After=systemd-modules-load.service
 After=systemd-remount-fs.service
 After=local-fs-pre.target
+After=systemd-udevd.service systemd-udev-trigger.service
+RequiresMountsFor={{ path }}
 Before=local-fs.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecCondition=/bin/bash -c '! zramctl -o MOUNTPOINT --noheadings | grep -x {{ path }}' 
-ExecStart=/bin/bash -c 'sleep 1; mkdir -p {{ path }}; device=$(zramctl --find --size {{ size*1024*1024 }} --algorithm zstd); mkfs.ext4 -m 0 -O ^has_journal -F $device; mount $device {{ path }}'
+ExecStart=/bin/bash -c ' \
+  set -eu; \
+  mkdir -p {{ path }}; \
+  for i in $(seq 1 5); do \
+    udevadm settle --timeout=30 || echo "udevadm settle non-zero exit"; \
+    device=$(zramctl --find --size {{ size*1024*1024 }} --algorithm zstd) && break; \
+    echo "zramctl attempt $attempt failed"; \
+    device=""; \
+    sleep 1; \
+  done; \
+  [ -n "$device" ]; \
+  mkfs.ext4 -m 0 -O ^has_journal -F $device; \
+  mount $device {{ path }}'
 
 [Install]
 WantedBy=local-fs.target
