@@ -112,7 +112,7 @@ class KubernetesClusterTest(unittest.TestCase):
                          msg="Unexpected package associations of remained node")
 
     def test_upgrade_get_redefined_package_associations(self):
-        before, after = 'v1.34.2', 'v1.35.0'
+        before, after = 'v1.35.0', 'v1.36.0'
         context = demo.create_silent_context(['fake.yaml'], procedure='upgrade')
         context['upgrade_step'] = 0
 
