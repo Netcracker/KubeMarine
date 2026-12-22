@@ -52,7 +52,7 @@ For Kubernetes v1.38.0, KubeMarine SHALL use crictl v1.38.0, openstack-cinder-cs
 
 #### Scenario: csi-snapshot-controller 8.7.1 installation
 - **WHEN** the csi-snapshot-controller plugin is installed on a v1.38.0 cluster
-- **THEN** it deploys the `snapshot-controller:v8.7.1` image and the VolumeSnapshot CRDs from upstream external-snapshotter v8.7.1, and the `installation.registry`, `values` and `additionalResources` options work as they do with 8.5.0
+- **THEN** it deploys the `snapshot-controller:v8.7.1` image and the VolumeSnapshot CRDs from upstream external-snapshotter v8.7.1, does not install VolumeGroupSnapshot CRDs, runs the controller with `--feature-gates=CSIVolumeGroupSnapshot=false`, and the `installation.registry`, `values` and `additionalResources` options work as they do with 8.5.0
 
 ### Requirement: Existing versions keep their software mapping
 Adding v1.38.0 and removing v1.34 SHALL NOT change the plugin, thirdparty, package or image versions mapped to v1.35.0, v1.36.0 or v1.37.0, so no software upgrade patch is needed for existing clusters.

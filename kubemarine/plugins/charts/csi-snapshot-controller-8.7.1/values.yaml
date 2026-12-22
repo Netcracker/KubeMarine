@@ -9,6 +9,8 @@ controller:
     leaderElection: true
     leaderElectionNamespace: "$(NAMESPACE)"
     httpEndpoint: ":8080"
+    # CSIVolumeGroupSnapshot feature was not requested, so we disable it to avoid unnecessary complexity (CRDs, webhooks, etc.)
+    feature-gates: CSIVolumeGroupSnapshot=false
 
   image:
     repository: registry.k8s.io/sig-storage/snapshot-controller

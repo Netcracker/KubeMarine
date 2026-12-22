@@ -5102,7 +5102,8 @@ plugins:
         namespace: "my-namespace"
         releaseName: "my-release"
     ```
-* You can override chart values using `plugins.csi-snapshot-controller.values` field. Supported parameters could be found in the chart [`values.yaml`](/kubemarine/plugins/charts/csi-snapshot-controller-8.5.0/values.yaml).
+* The plugin installs only the `VolumeSnapshot`, `VolumeSnapshotClass` and `VolumeSnapshotContent` CRDs. Volume group snapshots are not supported: the `VolumeGroupSnapshot` CRDs are not installed, and starting from chart 8.7.1 the controller runs with the `CSIVolumeGroupSnapshot` feature gate disabled.
+* You can override chart values using `plugins.csi-snapshot-controller.values` field. Supported parameters could be found in the chart `values.yaml`: [8.5.0](/kubemarine/plugins/charts/csi-snapshot-controller-8.5.0/values.yaml) for Kubernetes v1.35.0–v1.37.0, [8.7.1](/kubemarine/plugins/charts/csi-snapshot-controller-8.7.1/values.yaml) for Kubernetes v1.38.0.
 * `VolumeSnapshotClass` fields are mostly immutable, so if you want to change them, you need to first manually delete existing VolumeSnapshotClass on the cluster (with the same name). Alternatively you can add a new VolumeSnapshotClass and make it the default.
 
 #### Plugins Features
