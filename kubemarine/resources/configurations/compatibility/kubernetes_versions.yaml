@@ -52,6 +52,7 @@ compatibility_map:
     envoy-gateway: 2.6.3
     kubernetes-dashboard: v2.7.0
     headlamp: v0.46.0
+    etcd-defrag: v0.49.0
     local-path-provisioner: v0.0.32
     crictl: v1.38.0
     openstack-cinder-csi: 2.37.1

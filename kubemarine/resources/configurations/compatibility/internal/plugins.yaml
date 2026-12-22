@@ -136,3 +136,12 @@ csi-snapshot-controller:
     version: 8.5.0
   v1.38.0:
     version: 8.7.1
+etcd-defrag:
+  v1.35.0:
+    version: v0.49.0
+  v1.36.0:
+    version: v0.49.0
+  v1.37.0:
+    version: v0.49.0
+  v1.38.0:
+    version: v0.49.0
