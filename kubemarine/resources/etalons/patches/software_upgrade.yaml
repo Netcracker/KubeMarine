@@ -36,6 +36,7 @@ plugins:
   nginx-ingress-controller: []
   kubernetes-dashboard: []
   headlamp: []
+  etcd-defrag: []
   local-path-provisioner: []
   envoy-gateway: []
   openstack-cinder-csi: []

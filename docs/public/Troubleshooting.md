@@ -797,23 +797,13 @@ etcdserver: no space
 ```
 
 ### How to resolve
-The root cause of this issue is fragmented space left after the compaction procedure. While this space is available for etcd, it is not available to the host filesystem. You must defragment the etcd database to make this space available to the filesystem.
+The root cause of this issue is usually fragmented space left after compaction. This space is available to etcd, but it is counted in the database size,
+so the database reaches the storage quota, and etcd raises the `NOSPACE` alarm.
 
-Compaction is performed automatically every 5 minutes, and this interval can be adjusted using the `--etcd-compaction-interval` flag for the `kube-apiserver`.
-
-To fix this problem, defragment the etcd database for each cluster member sequentially to avoid cluster-wide latency spikes. Use the following command to defragment an etcd member:
-```bash
-etcdctl defrag --endpoints=ENDPOINT_IP:2379
-```
-
-To defragment all cluster members sequentially, use:
-```bash
-etcdctl defrag --endpoints=ENDPOINT_IP1:2379, --endpoints=ENDPOINT_IP2:2379, --endpoints=ENDPOINT_IP3:2379
-```
-Where `ENDPOINT_IP` is the internal IP address of the etcd endpoint.
+To recover, defragment etcd and disarm the alarm as described in the [Recovery](Maintenance.md#recovery) section of _Etcd Defragmentation_.
 
 ### Recommendations
-Monitor the etcd database regularly to ensure it does not reach the 70% storage limit. Run defragmentation when needed and avoid simultaneous defragmentation of all cluster members.
+To prevent the issue, enable the automatic defragmentation as described in the [Etcd Defragmentation](Maintenance.md#etcd-defragmentation) section.
 
 > **Note**: Defragmentation of a live member blocks the system from reading and writing data while rebuilding its states. Avoid running defragmentation on all etcd members simultaneously.
 
@@ -833,15 +823,12 @@ Not applicable.
 Not applicable.
 
 ### How to resolve
-The root cause of this issue is the default timeout for short-running commands, which is 5 seconds. This timeout may not be enough for defragmentation.
+The root cause of this issue is a command timeout that is too short for defragmentation of the member. The defragmentation time grows with the database size and depends on the disk performance.
 
-To resolve this issue, use the `--command-timeout` flag to increase the timeout when running the defrag command:
-```bash
-etcdctl defrag --endpoints=ENDPOINT_IP:2379 --command-timeout=30s
-```
+To resolve this issue, increase the command timeout as described in the [Verification and Failures](Maintenance.md#verification-and-failures) section of _Etcd Defragmentation_.
 
 ### Recommendations
-Ensure the command timeout is set appropriately to prevent timeouts during defragmentation of large etcd databases.
+Use the [Etcd Defrag Procedure](Maintenance.md#etcd-defrag-procedure) or the [etcd-defrag](Installation.md#etcd-defrag) plugin instead of manual `etcdctl defrag` commands.
 
 > **Note**: Not applicable.
 

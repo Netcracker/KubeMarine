@@ -1,0 +1,70 @@
+{%- set plugin = plugins["etcd-defrag"] -%}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-defrag
+  namespace: {{ plugin["namespace"] }}
+  labels:
+    app: etcd-defrag
+spec:
+  schedule: {{ plugin["schedule"] | tojson }}
+  timeZone: {{ plugin["timeZone"] | tojson }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ plugin["jobsHistoryLimit"] }}
+  failedJobsHistoryLimit: {{ plugin["jobsHistoryLimit"] }}
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: {{ plugin["ttlSecondsAfterFinished"] }}
+      template:
+        metadata:
+          labels:
+            app: etcd-defrag
+        spec:
+          restartPolicy: Never
+          hostNetwork: true
+          dnsPolicy: ClusterFirstWithHostNet
+          automountServiceAccountToken: false
+          securityContext:
+            runAsUser: 0
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: node-role.kubernetes.io/control-plane
+                        operator: Exists
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          containers:
+            - name: etcd-defrag
+              image: {{ image | tojson }}
+              imagePullPolicy: IfNotPresent
+              args:
+                - etcd-defrag
+                - --cluster
+                - --endpoints=https://127.0.0.1:2379
+                - --cacert={{ etcd_certs["cacert"] }}
+                - --cert={{ etcd_certs["cert"] }}
+                - --key={{ etcd_certs["key"] }}
+                {%- if plugin["defragRule"] is defined %}
+                - {{ ("--defrag-rule=" ~ plugin["defragRule"]) | tojson }}
+                {%- endif %}
+                - --compaction=false
+                - --continue-on-error=false
+                - --move-leader
+                - --wait-between-defrags=10s
+                - --etcd-storage-quota-bytes={{ storage_quota_bytes }}
+                - {{ ("--command-timeout=" ~ plugin["commandTimeout"]) | tojson }}
+              resources: {{ plugin["resources"] | tojson }}
+              volumeMounts:
+                - name: etcd-certs
+                  mountPath: /etc/kubernetes/pki/etcd
+                  readOnly: true
+          volumes:
+            - name: etcd-certs
+              hostPath:
+                path: /etc/kubernetes/pki/etcd
+                type: Directory
