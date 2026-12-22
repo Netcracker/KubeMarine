@@ -936,6 +936,33 @@ plugins:
             module: plugins/headlamp.py
             method: schedule_summary_report
 
+  etcd-defrag:
+    version: '{{ globals.compatibility_map.software["etcd-defrag"][services.kubeadm.kubernetesVersion].version }}'
+    install: false
+    namespace: "etcd-defrag"
+    image: 'ahrtr/etcd-defrag:{{ plugins["etcd-defrag"].version }}'
+    schedule: "0 0 * * *"
+    timeZone: "UTC"
+    commandTimeout: "90s"
+    jobsHistoryLimit: 7
+    ttlSecondsAfterFinished: 604800
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+    installation:
+      registry: ghcr.io
+      priority: 3
+      # No expect step: the CronJob creates no pods at install time.
+      procedures:
+        - template: templates/plugins/etcd-defrag-namespace.yaml.j2
+        - python:
+            module: plugins/etcd_defrag.py
+            method: apply_cronjob
+
   local-path-provisioner:
     version: '{{ globals.compatibility_map.software["local-path-provisioner"][services.kubeadm.kubernetesVersion].version }}'
     install: false

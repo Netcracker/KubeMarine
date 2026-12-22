@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "description": "Enable and/or change default settings for 'etcd-defrag' plugin",
+  "allOf": [{"$ref": "generic_plugin.json#/definitions/Properties"}],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Version of etcd-defrag image"
+    },
+    "namespace": {
+      "type": "string",
+      "description": "Namespace where the etcd-defrag CronJob should be installed",
+      "default": "etcd-defrag"
+    },
+    "image": {
+      "type": "string",
+      "description": "etcd-defrag image without registry. The registry is taken from 'installation.registry'."
+    },
+    "schedule": {
+      "type": "string",
+      "description": "Cron schedule of the etcd-defrag CronJob. It is interpreted in the 'timeZone' time zone.",
+      "default": "0 0 * * *"
+    },
+    "timeZone": {
+      "type": "string",
+      "description": "IANA time zone name for the CronJob schedule, for example, 'Asia/Tashkent'",
+      "default": "UTC"
+    },
+    "defragRule": {
+      "type": "string",
+      "description": "Optional rule that decides whether an etcd member should be defragmented. It is passed to etcd-defrag as '--defrag-rule'. If not set, every member is defragmented on every run."
+    },
+    "commandTimeout": {
+      "type": "string",
+      "description": "Timeout of each etcd-defrag command, such as defragmentation of one member. It is passed to etcd-defrag as '--command-timeout'.",
+      "default": "90s"
+    },
+    "storageQuotaBytes": {
+      "type": ["integer", "string"],
+      "description": "etcd storage quota in bytes. If not set, 'quota-backend-bytes' from 'services.kubeadm.etcd.local.extraArgs' is used, or 2147483648 if it is not set either."
+    },
+    "jobsHistoryLimit": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of successful and, separately, failed Jobs kept by the CronJob",
+      "default": 7
+    },
+    "ttlSecondsAfterFinished": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Time in seconds after which a finished Job is deleted, including Jobs created manually from the CronJob",
+      "default": 604800
+    },
+    "resources": {
+      "$ref": "generic_plugin.json#/definitions/RequestsLimitsForContainer"
+    }
+  },
+  "propertyNames": {
+    "anyOf": [
+      {"$ref": "generic_plugin.json#/definitions/PropertyNames"},
+      {"enum": ["version", "namespace", "image", "schedule", "timeZone", "defragRule", "commandTimeout", "storageQuotaBytes", "jobsHistoryLimit", "ttlSecondsAfterFinished", "resources"]}
+    ]
+  }
+}

@@ -15,6 +15,9 @@
     "headlamp": {
       "$ref": "plugins/headlamp.json"
     },
+    "etcd-defrag": {
+      "$ref": "plugins/etcd-defrag.json"
+    },
     "local-path-provisioner": {
       "$ref": "plugins/local-path-provisioner.json"
     },

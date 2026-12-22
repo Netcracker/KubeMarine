@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "properties": {
+    "command_timeout": {
+      "type": "string",
+      "default": "90s",
+      "description": "Timeout of each etcd-defrag command, such as defragmentation of one member. It is passed to etcd-defrag as '--command-timeout'."
+    },
+    "compaction": {
+      "type": "boolean",
+      "default": true,
+      "description": "Compact etcd history to the latest revision before defragmentation"
+    },
+    "auto_disalarm": {
+      "type": "boolean",
+      "default": true,
+      "description": "Disarm the NOSPACE alarm after defragmentation if the database is below the quota"
+    },
+    "dry_run": {
+      "type": "boolean",
+      "default": false,
+      "description": "Only report which members would be defragmented, without changing anything"
+    }
+  },
+  "additionalProperties": false
+}

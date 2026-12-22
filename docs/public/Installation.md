@@ -74,6 +74,7 @@ This section provides information about the inventory, features, and steps for i
         - [headlamp](#headlamp)
           - [Headlamp Behind Authentication Proxy](#headlamp-behind-authentication-proxy)
           - [Dashboard migration to Headlamp](#dashboard-migration-to-headlamp)
+        - [etcd-defrag](#etcd-defrag)
         - [local-path-provisioner](#local-path-provisioner)
         - [openstack-cinder-csi](#openstack-cinder-csi)
         - [csi-snapshot-controller](#csi-snapshot-controller)
@@ -4093,6 +4094,7 @@ When you want to install a plugin, the installer includes pre-configured plug-in
   * [envoy-gateway](#nginx-ingress-controller)
 * [kubernetes-dashboard](#kubernetes-dashboard)
 * [headlamp](#headlamp)
+* [etcd-defrag](#etcd-defrag)
 * [local-path-provisioner](#local-path-provisioner)
 
 **Note**: It is not possible to install multiple plugins of the same type at the same time.
@@ -4924,6 +4926,78 @@ At this point dashboard will become unavailable.
 5. If something does not work, you can rollback to kubernetes-dashboard by patching headlamp Ingress/HTTPRoute hostname to `disable-headlamp.com`, then patch kubernetes-dashboard Ingress/HTTPRoute hostname back to your dashboard name.
 6. If everything is ok, remove `kubernetes-dashboard` namespace.
 
+##### etcd-defrag
+
+Before proceeding, visit [official etcd-defrag repository](https://github.com/ahrtr/etcd-defrag).
+
+The plugin deploys a CronJob that periodically defragments etcd members to keep the etcd database well below its storage quota.
+The CronJob runs the `etcd-defrag` tool on a control-plane node once a day at midnight UTC by default.
+It defragments every member, one at a time, and the leader is moved to another member before it is defragmented.
+If `defragRule` is specified, only the members that match the rule are defragmented.
+
+By default, the plugin is not installed. Before enabling it, read the [Etcd Defragmentation](Maintenance.md#etcd-defragmentation) section,
+especially if the cluster has a single control-plane node or custom defragmentation automation.
+
+The following is an example to enable the plugin:
+
+```yaml
+plugins:
+  etcd-defrag:
+    install: true
+```
+
+If you enable the plugin, all other parameters are applied by default. The following is a list of supported parameters:
+
+```yaml
+plugins:
+  etcd-defrag:
+    # Allows to specify etcd-defrag image version.
+    # If not specified, KubeMarine will choose recommended version depending on k8s version.
+    version: ''
+    install: false
+    # Namespace of the CronJob. It is created with the 'privileged' Pod Security Standards labels.
+    namespace: "etcd-defrag"
+    # Image without registry. The registry is taken from 'installation.registry'.
+    image: 'ahrtr/etcd-defrag:{{ plugins["etcd-defrag"].version }}'
+    # Cron schedule of the CronJob. It is interpreted in the 'timeZone' time zone.
+    schedule: "0 0 * * *"
+    # IANA time zone name for the schedule, for example, 'Asia/Tashkent'.
+    timeZone: "UTC"
+    # Optional. If specified, members are defragmented only if the rule matches. Not specified by default.
+    defragRule: <not specified>
+    # Timeout of each etcd-defrag command, such as defragmentation of one member.
+    commandTimeout: "90s"
+    # etcd storage quota in bytes, see the note below.
+    storageQuotaBytes: <detected>
+    # Number of successful and, separately, failed Jobs kept by the CronJob.
+    jobsHistoryLimit: 7
+    # Time in seconds after which a finished Job is deleted, including Jobs created manually from the CronJob.
+    ttlSecondsAfterFinished: 604800
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+    installation:
+      registry: ghcr.io
+```
+
+**Note**:
+* The CronJob runs with `concurrencyPolicy: Forbid` and without retries. With the default schedule, the history of both successful and failed Jobs is kept for 7 days.
+  If you make the schedule more frequent, increase `jobsHistoryLimit` to keep the same history period.
+* Do not use the `CRON_TZ=` or `TZ=` prefix in `schedule`. Kubernetes does not support it. Use `timeZone` instead.
+* The pods run with `hostNetwork` as the root user, and mount `/etc/kubernetes/pki/etcd` from the host,
+  so the renewed etcd certificates are used without redeploying the plugin.
+* If `storageQuotaBytes` is not specified, the value of `quota-backend-bytes` from `services.kubeadm.etcd.local.extraArgs` is used.
+  If it is not specified either, the etcd default of `2147483648` (2 GiB) is used.
+  If the quota is changed in another way, for example, with `kubeadm_patches`, specify `storageQuotaBytes` explicitly.
+* The image is pulled from `ghcr.io` by default. If `plugin_defaults.installation.registry` or `plugins.etcd-defrag.installation.registry` is specified, it is used instead.
+* In air-gapped environments, mirror the etcd-defrag image to the private registry even if the plugin is not installed,
+  because the image is also used by the [Etcd Defrag Procedure](Maintenance.md#etcd-defrag-procedure).
+* The schedule, the optional rule, and the limitations are explained in the [Etcd Defragmentation](Maintenance.md#etcd-defragmentation) section.
+
 ##### local-path-provisioner
 
 Before proceeding, visit [official Local Path Provisioner repository](https://github.com/rancher/local-path-provisioner).
@@ -5159,6 +5233,7 @@ Plugins are installed in a strict sequential order. The installation sequence is
 |nginx-ingress-controller|`1`|
 |kubernetes-dashboard|`3`|
 |headlamp|`3`|
+|etcd-defrag|`3`|
 |local-path-provisioner|`3`|
 
 You can change the priorities of preinstalled plugins, as well as set your own priority for the custom plugins.
@@ -6772,6 +6847,7 @@ The tables below shows the correspondence of versions that are supported and is 
 |          | kubernetesui/dashboard                                | v2.7.0             | v2.7.0                | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | Required only if Kubernetes Dashboard plugin is set to be installed.                 |
 |          | kubernetesui/metrics-scraper                          | v1.0.8             | v1.0.8                | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | Required only if Kubernetes Dashboard plugin is set to be installed.                 |
 |          | ghcr.io/headlamp-k8s/headlamp                         | v0.46.0            | v0.46.0               | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | Required only if Headlamp plugin is set to be installed.                             |
+|          | ghcr.io/ahrtr/etcd-defrag                             | v0.49.0            | v0.49.0               | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | Required only if etcd-defrag plugin is set to be installed or Etcd Defrag Procedure is used. |
 |          | library/alpine                                        | 3.24.2             | 3.24.2                | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | Required only if Headlamp or local-path-provisioner plugins are set to be installed.                             |
 |          | rancher/local-path-provisioner                        | v0.0.32            | v0.0.32               | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | Required only if local-path provisioner plugin is set to be installed.               |
 |          | envoyproxy/envoy                                      | distroless-v1.39.6 | distroless-v1.39.6    | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | Required only if envoy-gateway plugin is set to be installed.                        |
@@ -6820,6 +6896,7 @@ The tables below shows the correspondence of versions that are supported and is 
 |          | kubernetesui/dashboard                                | v2.7.0             | v2.7.0                | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | Required only if Kubernetes Dashboard plugin is set to be installed.                 |
 |          | kubernetesui/metrics-scraper                          | v1.0.8             | v1.0.8                | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | Required only if Kubernetes Dashboard plugin is set to be installed.                 |
 |          | ghcr.io/headlamp-k8s/headlamp                         | v0.46.0            | v0.46.0               | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | Required only if Headlamp plugin is set to be installed.                             |
+|          | ghcr.io/ahrtr/etcd-defrag                             | v0.49.0            | v0.49.0               | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | Required only if etcd-defrag plugin is set to be installed or Etcd Defrag Procedure is used. |
 |          | library/alpine                                        | 3.24.2             | 3.24.2                | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | Required only if Headlamp or local-path-provisioner plugins are set to be installed.                             |
 |          | rancher/local-path-provisioner                        | v0.0.32            | v0.0.32               | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | Required only if local-path provisioner plugin is set to be installed.               |
 |          | envoyproxy/envoy                                      | distroless-v1.39.6 | distroless-v1.39.6    | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | Required only if envoy-gateway plugin is set to be installed.                        |
@@ -6867,6 +6944,7 @@ The tables below shows the correspondence of versions that are supported and is 
 |          | kubernetesui/dashboard                                | v2.7.0             | v2.7.0                | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | v2.7.0             | Required only if Kubernetes Dashboard plugin is set to be installed.                 |
 |          | kubernetesui/metrics-scraper                          | v1.0.8             | v1.0.8                | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | v1.0.8             | Required only if Kubernetes Dashboard plugin is set to be installed.                 |
 |          | ghcr.io/headlamp-k8s/headlamp                         | v0.46.0            | v0.46.0               | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | v0.46.0            | Required only if Headlamp plugin is set to be installed.                             |
+|          | ghcr.io/ahrtr/etcd-defrag                             | v0.49.0            | v0.49.0               | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | v0.49.0            | Required only if etcd-defrag plugin is set to be installed or Etcd Defrag Procedure is used. |
 |          | library/alpine                                        | 3.24.2             | 3.24.2                | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | 3.24.2             | Required only if Headlamp or local-path-provisioner plugins are set to be installed.                             |
 |          | rancher/local-path-provisioner                        | v0.0.32            | v0.0.32               | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | v0.0.32            | Required only if local-path provisioner plugin is set to be installed.               |
 |          | envoyproxy/envoy                                      | distroless-v1.39.6 | distroless-v1.39.6    | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | distroless-v1.39.6 | Required only if envoy-gateway plugin is set to be installed.                        |

@@ -22,6 +22,7 @@ Kubemarine is an open source, lightweight and powerful management tool built for
   - [migrate_kubemarine](docs/public/Maintenance.md#kubemarine-migration-procedure)
   - [manage_pss](docs/public/Maintenance.md#manage-pss-procedure)
   - [cert_renew](docs/public/Maintenance.md#certificate-renew-procedure)
+  - [etcd_defrag](docs/public/Maintenance.md#etcd-defrag-procedure)
 - [Single cluster inventory](docs/public/Installation.md#configuration) for all operations, highly customizable
 - Default values of all parameters in configurations with a minimum of required parameters
 - [Control planes balancing](docs/public/Installation.md#full-ha-scheme) with external balancers and VRRP

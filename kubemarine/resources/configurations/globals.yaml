@@ -114,6 +114,11 @@ plugins:
     manifests: [] # manifests are empty because it is helm chart
     requirements:
       default: 'https://github.com/kubernetes-sigs/headlamp/releases/tag/{version}'
+  # etcd-defrag CronJob is maintained in templates/plugins/etcd-defrag.yaml.j2, only the image version is tracked
+  etcd-defrag:
+    manifests: []
+    requirements:
+      default: 'https://github.com/ahrtr/etcd-defrag/releases/tag/{version}'
   local-path-provisioner:
     manifests:
       - source:
