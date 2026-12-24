@@ -68,20 +68,20 @@ class RestoreEnrichmentTest(test_utils.CommonTest):
         backup.pack_to_tgz(self.backup_location, self.restore_tmpdir)
 
     def test_enrich_and_finalize_inventory_kubernetes_version(self):
-        self.inventory['services'].setdefault('kubeadm', {})['kubernetesVersion'] = 'v1.34.2'
-        descriptor = {'kubernetes': {'version': 'v1.34.2'}}
+        self.inventory['services'].setdefault('kubeadm', {})['kubernetesVersion'] = 'v1.35.0'
+        descriptor = {'kubernetes': {'version': 'v1.35.0'}}
         self._pack_descriptor(descriptor)
         self._pack_data()
 
         resources = self._run()
 
-        self.assertEqual('v1.34.2', resources.working_inventory['services']['kubeadm']['kubernetesVersion'],
+        self.assertEqual('v1.35.0', resources.working_inventory['services']['kubeadm']['kubernetesVersion'],
                          "Kubernetes version was not restored from backup")
 
-        self.assertEqual('v1.34.2', resources.finalized_inventory['services']['kubeadm']['kubernetesVersion'],
+        self.assertEqual('v1.35.0', resources.finalized_inventory['services']['kubeadm']['kubernetesVersion'],
                          "Kubernetes version was not restored from backup")
 
-        self.assertEqual('v1.34.2', resources.inventory()['services']['kubeadm']['kubernetesVersion'],
+        self.assertEqual('v1.35.0', resources.inventory()['services']['kubeadm']['kubernetesVersion'],
                          "Kubernetes version was not restored from backup")
 
     def test_enrich_and_finalize_inventory_thirdparties(self):

@@ -2,47 +2,35 @@
 # This configuration is automatically generated and maintained by "scripts/thirdparties/sync.py"
 
 kubeadm:
-  v1.34.1:
-    sha1: e86acb8c9941d4d76f57d3841182a7da89726a0c
-  v1.34.2:
-    sha1: 8b6903bd9488037ddb4b6526119d0ef6a6a99f91
   v1.35.0:
     sha1: 3b332029396ff8f3e056c29a005d62fe6b09d05f
   v1.36.0:
     sha1: 7132c7c775d2c8efde7b6ffda23532f6249fb4a1
   v1.37.0:
     sha1: 29adf8386566c7dbfc173e1f9d6a46b345a19586
+  v1.38.0:
+    sha1: 13e9fbc5e9dd078dd36fe032482bc498c682ff52
 kubelet:
-  v1.34.1:
-    sha1: a6075057e3edb09646aab774bbc1824aa1e475eb
-  v1.34.2:
-    sha1: c3a5153895232f352403f1f3d165ad3621433007
   v1.35.0:
     sha1: 0ad7d08b9de3a526869088e0d0a2de4d6f5ffabc
   v1.36.0:
     sha1: 0ca6f9f04cf5fea2655929413d5376432c6b39f6
   v1.37.0:
     sha1: e832e8d37adad058cf6d5795ecbe17fe73ceffb6
+  v1.38.0:
+    sha1: 887b172d35de11a61ff26f3df7beea66f62bdf42
 kubectl:
-  v1.34.1:
-    sha1: 0f03d04db7ec9bf1d489e27558abcaf79eda0170
-  v1.34.2:
-    sha1: 12e57e6af127f6edac1814612237697a34c20e66
   v1.35.0:
     sha1: 8873116ce8aa124b6a3fed5f76e6b0b0989f87a3
   v1.36.0:
     sha1: f5306f5010f8775dfc3a885ad87c6c7f5921bbf7
   v1.37.0:
     sha1: f3860d99ca334a7716c597755a125efcba4d670f
+  v1.38.0:
+    sha1: 2674de48ee1b86c387cb73fb01d09ef21f18d523
 calicoctl:
 # calicoctl version is duplicated from kubemarine/resources/configurations/compatibility/kubernetes_versions.yaml
 # It also corresponds to the plugin version in kubemarine/resources/configurations/compatibility/internal/plugins.yaml
-  v1.34.1:
-    version: v3.30.3
-    sha1: 1f6e99f7a8da54c97e9aa5f2fa6380022e9fc81a
-  v1.34.2:
-    version: v3.32.0
-    sha1: a542ce4af15481a1d99297d39621710b094222b2
   v1.35.0:
     version: v3.32.0
     sha1: a542ce4af15481a1d99297d39621710b094222b2
@@ -52,15 +40,12 @@ calicoctl:
   v1.37.0:
     version: v3.32.2
     sha1: 6881d8924c1dfd64ab857f4c73ab5e4cd346fb3e
+  v1.38.0:
+    version: v3.32.2
+    sha1: 6881d8924c1dfd64ab857f4c73ab5e4cd346fb3e
 crictl:
 # crictl version is duplicated from kubemarine/resources/configurations/compatibility/kubernetes_versions.yaml
 # for backward compatibility with clusters in a private environment.
-  v1.34.1:
-    version: v1.34.0
-    sha1: 8d1c0fbbeb7a78a975fee674d4edd54da6124ddd
-  v1.34.2:
-    version: v1.34.0
-    sha1: 8d1c0fbbeb7a78a975fee674d4edd54da6124ddd
   v1.35.0:
     version: v1.35.0
     sha1: 371f4bba4bb0ea5a3fbf7168dadcd541ab1bc880
@@ -70,13 +55,10 @@ crictl:
   v1.37.0:
     version: v1.37.0
     sha1: 59081a9148a57d02820a644d7d6b78fe10c459dd
+  v1.38.0:
+    version: v1.38.0
+    sha1: 72ff4d78b90919a722ad22e64f61aae1270920c1
 etcdutl:
-  v1.34.1:
-    version: v3.6.4
-    sha1: a8e11a5007dbfd6559280e990ef7f9292da65405
-  v1.34.2:
-    version: v3.6.5
-    sha1: 0e09479497c015db418761a190a3446a2ba2abcb
   v1.35.0:
     version: v3.6.6
     sha1: 7e6df3e42fb5e99dc2b983e0b08fa55629b16b52
@@ -86,3 +68,6 @@ etcdutl:
   v1.37.0:
     version: v3.7.0
     sha1: fb218510cf271ef79baae66e9093bba79c1f2ef6
+  v1.38.0:
+    version: v3.7.3
+    sha1: 1e2fc5daafa5540492e44037bb62ddb80a47ad81

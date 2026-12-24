@@ -30,7 +30,7 @@ class EnrichmentValidation(unittest.TestCase):
 
 
 class SHACalculationTest(unittest.TestCase):
-    version = "v1.34.2"
+    version = "v1.35.0"
 
     customized_services = {
         'kubeadm': {
