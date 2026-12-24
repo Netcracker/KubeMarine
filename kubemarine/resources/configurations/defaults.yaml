@@ -1079,7 +1079,7 @@ rbac:
       runtimeClasses: []
       namespaces: ["kube-system"]
   
-  authenticated-issuer-discovery: false
+  authenticated-issuer-discovery: true
 
 procedure_history:
   archive_threshold: 5

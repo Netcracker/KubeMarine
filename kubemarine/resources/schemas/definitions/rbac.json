@@ -21,7 +21,7 @@
     },
     "authenticated-issuer-discovery": {
       "type": "boolean",
-      "default": false,
+      "default": true,
       "description": "Authenticated issuer discovery switcher"
     },
     "pss": {

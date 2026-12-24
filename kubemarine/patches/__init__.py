@@ -23,9 +23,11 @@ from typing import List
 
 from kubemarine.core.patch import Patch
 from kubemarine.patches.reinstall_etcdctl_thirdparty import ReinstallEtcdctl
+from kubemarine.patches.restore_sa_issuer_discovery_authentication import RestoreSAIssuerDiscoveryAuthentication
 
 patches: List[Patch] = [
     ReinstallEtcdctl(),
+    RestoreSAIssuerDiscoveryAuthentication(),
 ]
 """
 List of patches that is sorted according to the Patch.priority() before execution.

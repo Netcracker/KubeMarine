@@ -1274,16 +1274,12 @@ services:
           value: "ServiceAccountIssuerDiscovery=true"
 ```
 
-To be able to fetch the public keys and validate the JWT tokens against the Kubernetes cluster’s issuer, you have to allow external unauthenticated requests.
-To do this, bind the special role, system:service-account-issuer-discovery, with a ClusterRoleBinding to unauthenticated users. Make sure that this is safe in your environment, but only public keys are visible on the URL.
+By default, the issuer discovery endpoints require authentication, as in upstream Kubernetes.
+If external clients must fetch the public keys and validate the JWT tokens against the Kubernetes cluster’s issuer without authentication,
+set `rbac.authenticated-issuer-discovery: false`. For more information, refer to [RBAC Authenticated Issuer Discovery](#rbac-authenticated-issuer-discovery).
 
-**Warning**: The following command opens an unauthenticated access to the endpoint receiving public tokens. Do not execute this command if you do not need to open access to the outside, or if you do not understand what you are doing. If you still decide to open an external access, make sure to provide secure access to this endpoint with external resources outside the cluster.
-
-For example:
-
-```bash
-kubectl create clusterrolebinding oidc-reviewer --clusterrole=system:service-account-issuer-discovery --group=system:unauthenticated
-```
+**Note**: KubeMarine manages only its own ClusterRoleBinding. ClusterRoleBindings for `system:service-account-issuer-discovery` that were created manually
+(for example, `oidc-reviewer`) are not changed or removed by KubeMarine.
 
 If you need to test that the Service Account Issuer is working, implement the following steps:
 
@@ -4061,19 +4057,22 @@ To configure service account issuer discovery authentication you can use
 following flag:
 ```yaml
 rbac:
-  authenticated-issuer-discovery: false
+  authenticated-issuer-discovery: true
 ```
 
-By default, KubeMarine sets this flag to `false`, 
-which allows unauthenticated access to 
-service account issuer discovery endpoint, usually found at 
-`https://<cluster_ip>:6443/.well-known/openid-configuration/`. 
+By default, KubeMarine sets this flag to `true` and keeps the default Kubernetes behavior:
+the service account issuer discovery endpoints, usually found at
+`https://<cluster_ip>:6443/.well-known/openid-configuration` and `https://<cluster_ip>:6443/openid/v1/jwks`,
+require authentication. If the `kubemarine-unauthenticated-service-account-issuer-discovery` ClusterRoleBinding exists, it is deleted.
 
-This is different from default K8s behavior, 
-where this endpoint requires authentication.
-We disable authentication by default, 
-because some applications do not support authentication 
-on OIDC discovery endpoints.
+Some applications do not support authentication on OIDC discovery endpoints.
+In this case, set the flag to `false`. KubeMarine then creates the `kubemarine-unauthenticated-service-account-issuer-discovery` ClusterRoleBinding,
+which binds the `system:service-account-issuer-discovery` ClusterRole to the `system:unauthenticated` group.
+
+**Warning**: Setting the flag to `false` opens unauthenticated access to the endpoints that publish the service account public keys.
+Only public keys are visible, but make sure that this is safe in your environment.
+If you open the access to the outside, protect these endpoints with external resources outside the cluster.
+
 For more information see https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#service-account-issuer-discovery
 
 ### Plugins

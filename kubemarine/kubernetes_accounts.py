@@ -67,7 +67,7 @@ def handle_authenticated_sa_issuer_discovery(cluster: KubernetesCluster) -> None
     """
     mode = "unauthenticated"
     kubectl_cmd = "apply"
-    if cluster.inventory.get("rbac", {}).get("authenticated-issuer-discovery", False):
+    if cluster.inventory.get("rbac", {}).get("authenticated-issuer-discovery", True):
         mode = "authenticated"
         kubectl_cmd = "delete --ignore-not-found"
     issuer_discovery_crb = dedent("""\
