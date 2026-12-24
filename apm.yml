@@ -6,7 +6,8 @@ targets:
   - copilot
   - cursor
 dependencies:
-  apm: []
+  apm:
+    - Netcracker/platform-ci-toolkit/agent-packages/openspec
   mcp: []
 includes: auto
 scripts: {}
