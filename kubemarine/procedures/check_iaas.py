@@ -566,6 +566,14 @@ def check_access_to_packages(cluster: KubernetesCluster) -> None:
         with group.new_executor() as exe:
             for node in exe.group.get_ordered_members_list():
                 host = node.get_host()
+                # Nodes with not actual repositories may have unreachable repositories,
+                # that makes the search extremely slow.
+                if cluster.nodes_context[host]["package_repos_are_actual"] is not True:
+                    warnings.append(f"Package repositories are not installed for {host}: "
+                                    f"Packages availability is not checked. You can install it using tasks "
+                                    f"`install --tasks prepare.dns.resolv_conf,prepare.package_manager.configure`")
+                    continue
+
                 packages_to_check = list(set(hosts_to_packages[host]))
                 hosts_to_packages[host] = packages_to_check
                 cluster.log.debug(f"Packages to check for node {host}: {packages_to_check}")
@@ -575,18 +583,10 @@ def check_access_to_packages(cluster: KubernetesCluster) -> None:
 
         # Check packages from install section
         for host, results in collector.results.items():
-            package_repos_are_actual = cluster.nodes_context[host]["package_repos_are_actual"]
-            if not package_repos_are_actual:
-                warnings.append(f"Package repositories are not installed for {host}: "
-                                f"Packages can be unavailable. You can install it using tasks "
-                                f"`install --tasks prepare.dns.resolv_conf,prepare.package_manager.configure`")
-                problem_handler = warnings
-            else:
-                problem_handler = broken
             packages_to_check = hosts_to_packages[host]
             for i, result in enumerate(results):
                 if result.failed:
-                    problem_handler.append(f"Package {packages_to_check[i]} is unavailable for node {host}")
+                    broken.append(f"Package {packages_to_check[i]} is unavailable for node {host}")
 
         if broken:
             raise TestFailure('Required packages are unavailable', hint=yaml.safe_dump(broken))
